@@ -30,7 +30,16 @@ import androidx.lifecycle.viewModelScope
 import ro.solarcasa.R
 import ro.solarcasa.data.Appliance
 import ro.solarcasa.data.ApplianceKind
+import ro.solarcasa.data.AlertStatus
 import ro.solarcasa.data.Balance
+import ro.solarcasa.data.ChargeMode
+import ro.solarcasa.data.Notice
+import ro.solarcasa.data.OPEN_APPLIANCES
+import ro.solarcasa.data.Push
+import ro.solarcasa.data.withAlert
+import ro.solarcasa.navigation.Garage
+import ro.solarcasa.ui.components.FlowDiagram
+import ro.solarcasa.ui.components.TermHelp
 import ro.solarcasa.data.EnergyMath
 import ro.solarcasa.data.House
 import ro.solarcasa.data.HouseRepository
@@ -83,11 +92,44 @@ class HomeViewModel(private val repository: HouseRepository) : ViewModel() {
         }
     }
 
+    /** Pull down: the inverter data are read again. Without internet, the app says that it cannot. */
+    fun refresh() {
+        if (!repository.house.value.online) return repository.show("Nu există conexiune la internet. Vezi ultimele date primite.")
+        repository.set { it.copy(dataAgeMin = 0) }
+        repository.show("Datele sunt actualizate")
+    }
+
+    fun hideTip() = repository.perform("Sugestia a fost ascunsă", undo = { it.copy(tipHidden = false) }) { it.copy(tipHidden = true) }
+
+    fun answer(notice: Notice, yes: Boolean) {
+        repository.set { it.copy(notices = it.notices - notice) }
+        when (notice) {
+            Notice.ArrivedHome -> if (yes) stopVacation()
+            Notice.LowSurplus -> if (yes) {
+                val old = repository.house.value.car.mode
+                repository.perform("Mașina folosește modul Inteligent (AI)", undo = { it.copy(car = it.car.copy(mode = old)) }) {
+                    it.copy(car = it.car.copy(mode = ChargeMode.Smart))
+                }
+            }
+            Notice.RainMissing -> {
+                val old = repository.house.value.alerts.first { it.id == "dust" }
+                if (yes) repository.perform("Cererea de curățare a fost trimisă.", undo = { it.withAlert(old) }) {
+                    it.withAlert(old.copy(status = AlertStatus.InProgress, statusNote = "Curățare programată (≈ 250 lei)"))
+                } else repository.show("Mai așteptăm ploaia. Pierderea estimată se actualizează zilnic.")
+            }
+        }
+    }
+
     /** Delegates the start to the system, with a latest time set by the user (Sarcina 2, scenario B). */
-    fun startWhenFree(a: Appliance) = repository.perform(
-        "${a.name} va porni automat când este surplus, cel târziu la 15:00. Te anunțăm.",
-        undo = { h -> h.withState(a.id, RunState.Off) },
-    ) { h -> h.withState(a.id, RunState.Scheduled, "cel târziu 15:00") }
+    fun startWhenFree(a: Appliance) {
+        repository.perform(
+            "${a.name} va porni automat când este surplus, cel târziu la 15:00. Te anunțăm.",
+            undo = { h -> h.withState(a.id, RunState.Off) },
+        ) { h -> h.withState(a.id, RunState.Scheduled, "cel târziu 15:00") }
+        repository.push(
+            Push(21, "${a.name} este programată", "Pornește la primul surplus (estimat 12:30 – 14:30), cel târziu la 15:00.", OPEN_APPLIANCES, cancelAppliance = a.id),
+        )
+    }
 
     fun stop(a: Appliance) = repository.perform("${a.name} a fost oprit", undo = { h -> h.withState(a.id, a.state, a.scheduledAt) }) { h ->
         h.withState(a.id, RunState.Off)
@@ -96,6 +138,8 @@ class HomeViewModel(private val repository: HouseRepository) : ViewModel() {
     fun stopVacation() = repository.perform("Profilul Normal este activ", undo = { it.copy(profile = ProfileId.Vacation) }) {
         it.copy(profile = ProfileId.Normal, vacationUntil = null)
     }
+
+    fun firstFit() = repository.house.value.let { SolarAssistant.firstFit(it.appliances, EnergyMath.surplusKw(it)) }
 
     fun openEmergency() = repository.set { it.copy(emergencyMinimized = false) }
 
@@ -108,7 +152,7 @@ fun HomeScreen(onNavigate: (Any) -> Unit) {
     val vm = screenViewModel { HomeViewModel(it) }
     val ui by vm.uiState.collectAsStateWithLifecycle()
     val h = ui.house
-    ScreenScaffold("Acasă") {
+    ScreenScaffold("Acasă", onRefresh = vm::refresh) {
         if (h.gridDown) {
             InfoCard(title = "Pană de curent", icon = R.drawable.ic_emergency_home, container = MaterialTheme.colorScheme.errorContainer) {
                 Text("Casa funcționează pe baterie (${h.batteryPercent}%).")
@@ -124,18 +168,26 @@ fun HomeScreen(onNavigate: (Any) -> Unit) {
                 }
             }
         }
+        h.notices.forEach { n -> NoticeCard(n) { yes -> vm.answer(n, yes) } }
         BalanceCard(ui)
-        AiCard(
+        if (!h.tipHidden) AiCard(
             title = ui.tip.title,
             text = ui.tip.text,
             why = ui.tip.why,
             confidence = if (ui.flows.balance == Balance.Surplus) 86 else 71,
         ) {
             val washer = h.appliances.first { it.id == "washer" }
-            if (ui.surplus >= washer.kw && washer.state == RunState.Off) {
+            val empty = h.profile == ProfileId.Vacation // nobody is at home, so the card proposes nothing to start
+            if (!empty && ui.surplus >= washer.kw && washer.state == RunState.Off) {
                 Button({ vm.start(washer) }) { Text("Pornește mașina de spălat") }
             }
-            FilledTonalButton({ onNavigate(Appliances) }) { Text("Ce pot porni?") }
+            val dishwasher = h.appliances.first { it.id == "dishwasher" }
+            if (!empty && !h.gridDown && ui.flows.balance == Balance.Deficit && dishwasher.state == RunState.Off && h.solarKw > 0) {
+                // Sarcina 2, E1: the card proposes the better moment and can schedule it.
+                Button({ vm.startWhenFree(dishwasher) }) { Text("Programează vasele pentru 12:30") }
+            }
+            if (!empty) FilledTonalButton({ onNavigate(Appliances) }) { Text("Ce pot porni?") }
+            TextButton(vm::hideTip) { Text("Ignoră") }
         }
         h.appliances.filter { it.state != RunState.Off }.forEach { a ->
             InfoCard(title = a.name, icon = a.kind.icon()) {
@@ -147,6 +199,13 @@ fun HomeScreen(onNavigate: (Any) -> Unit) {
             Text("${h.batteryPercent}% · la consumul actual ajunge ${ui.autonomy}", style = MaterialTheme.typography.bodyLarge)
             Text("Rezervă minimă: ${h.reservePercent}%", style = MaterialTheme.typography.bodyMedium)
             TextButton({ onNavigate(BatterySettings) }) { Text("Setări baterie") }
+        }
+        if (h.car.connected) {
+            // Etapa 6, sarcina 8: "Garaj" is one tap away while the car is plugged in.
+            InfoCard(title = "Mașina electrică", icon = R.drawable.ic_electric_car) {
+                Text(h.car.charging ?: "Conectată · ${h.car.percent}% · ${h.car.mode.label}", style = MaterialTheme.typography.bodyLarge)
+                TextButton({ onNavigate(Garage) }) { Text("Deschide Garaj") }
+            }
         }
         SectionTitle("Profiluri rapide")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,7 +236,9 @@ private fun BalanceCard(ui: HomeViewModel.UiState) {
             Icon(painterResource(icon), contentDescription = null, tint = colors.content, modifier = Modifier.size(40.dp))
             Text(headline, style = MaterialTheme.typography.headlineSmall, color = colors.content, modifier = Modifier.padding8())
         }
-        if (stale) Tag("Actualizat acum ${ui.house.dataAgeMin} min", MaterialTheme.colorScheme.outline)
+        if (stale) Tag("Actualizat acum ${ui.house.dataAgeMin} min. Trage în jos pentru date noi.", MaterialTheme.colorScheme.onSurfaceVariant)
+        val paths = EnergyMath.paths(f)
+        FlowDiagram(paths, colors.content, flowDescription(paths))
         Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FlowLine(R.drawable.ic_solar_power, "Panouri", f.solar.kw())
             FlowLine(R.drawable.ic_house, "Casa consumă", f.house.kw())
@@ -199,7 +260,39 @@ private fun BalanceCard(ui: HomeViewModel.UiState) {
                 },
             )
         }
-        Text("Economisit azi: ${4.9.fmt(2)} lei", style = MaterialTheme.typography.bodyMedium)
+        if (f.balance == Balance.Surplus) Text("Surplusul este ${SolarAssistant.equivalent(ui.surplus)}.", style = MaterialTheme.typography.bodyMedium)
+        Text("Economisit azi: ${EnergyMath.savedTodayLei(ui.house).fmt(2)} lei", style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+/** The same content as the picture, for TalkBack. */
+private fun flowDescription(p: EnergyMath.Paths): String = "Diagramă: " + listOf(
+    "soarele spre casă" to p.solarToHouse,
+    "soarele spre baterie" to p.solarToBattery,
+    "soarele spre rețea" to p.solarToGrid,
+    "bateria spre casă" to p.batteryToHouse,
+    "rețeaua spre casă" to p.gridToHouse,
+).filter { it.second > 0.05 }.joinToString(", ") { (name, kw) -> "$name ${kw.fmt()} kilowați" }.ifEmpty { "nu circulă energie" }
+
+/** A question that stays on "Acasă" until the user answers (Etapa 5: sarcinile 5, 8 și 9, scenariile E2). */
+@Composable
+private fun NoticeCard(notice: Notice, onAnswer: (Boolean) -> Unit) {
+    val (title, text, yes) = when (notice) {
+        Notice.ArrivedHome -> Triple("Ai ajuns acasă?", "Telefonul tău este în casă, dar profilul Vacanță este activ. Revin la profilul Normal?", "Da, profil Normal")
+        Notice.RainMissing -> Triple("Ploaia nu a venit", "Pierderea a ajuns la 9 lei. Programezi curățarea panourilor (≈ 250 lei)?", "Programează")
+        Notice.LowSurplus -> Triple("Surplus insuficient azi", "Mașina s-a încărcat doar 4 kWh. Pentru zilele următoare îți propunem modul Inteligent (AI).", "Folosește Inteligent (AI)")
+    }
+    val no = when (notice) {
+        Notice.ArrivedHome -> "Nu încă"
+        Notice.RainMissing -> "Mai aștept"
+        Notice.LowSurplus -> "Păstrez modul"
+    }
+    InfoCard(title = title, icon = R.drawable.ic_info, container = MaterialTheme.colorScheme.secondaryContainer) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button({ onAnswer(true) }) { Text(yes) }
+            OutlinedButton({ onAnswer(false) }) { Text(no) }
+        }
     }
 }
 
@@ -222,15 +315,16 @@ fun AppliancesScreen(onBack: () -> Unit) {
         val surplus = ui.surplus
         Text(
             if (surplus > 0.3) "Surplus acum: ${surplus.kw()}, până la ≈ ${ui.house.surplusUntil ?: "–"} (prognoză)."
-            else "Acum nu ai surplus. Cel mai bun moment azi: 12:30 – 14:30 (gratuit).",
+            else "Acum nu ai surplus. Cel mai bun moment${if (ui.house.solarKw == 0.0) ": mâine," else " azi:"} 12:30 – 14:30 (gratuit).",
             style = MaterialTheme.typography.bodyLarge,
         )
-        ui.house.appliances.forEach { a -> ApplianceCard(a, surplus, vm) }
+        TermHelp("kW", "Surplus")
+        ui.house.appliances.forEach { a -> ApplianceCard(a, surplus, vm, ui.house.surplusUntil) }
     }
 }
 
 @Composable
-private fun ApplianceCard(a: Appliance, surplus: Double, vm: HomeViewModel) {
+private fun ApplianceCard(a: Appliance, surplus: Double, vm: HomeViewModel, until: String?) {
     val fits = surplus >= a.kw
     InfoCard(title = a.name, icon = a.kind.icon()) {
         Text("≈ ${a.kw.kw()}, ${SolarAssistant.hours(a.runHours).removePrefix("≈ ")}", style = MaterialTheme.typography.bodyMedium)
@@ -238,13 +332,13 @@ private fun ApplianceCard(a: Appliance, surplus: Double, vm: HomeViewModel) {
             Text(stateText(a), style = MaterialTheme.typography.bodyLarge)
             OutlinedButton({ vm.stop(a) }) { Text(if (a.state == RunState.Scheduled) "Anulează programarea" else "Oprește") }
         } else {
-            FitDetails(a, surplus, fits, vm)
+            FitDetails(a, surplus, fits, vm, until)
         }
     }
 }
 
 @Composable
-private fun FitDetails(a: Appliance, surplus: Double, fits: Boolean, vm: HomeViewModel) {
+private fun FitDetails(a: Appliance, surplus: Double, fits: Boolean, vm: HomeViewModel, until: String?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(
@@ -252,9 +346,15 @@ private fun FitDetails(a: Appliance, surplus: Double, fits: Boolean, vm: HomeVie
                 contentDescription = null,
                 tint = statusColors(if (fits) Balance.Surplus else Balance.Even).content,
             )
-            Text(SolarAssistant.fit(a, surplus), style = MaterialTheme.typography.bodyLarge)
+            Text(SolarAssistant.fit(a, surplus, vm.firstFit()), style = MaterialTheme.typography.bodyLarge)
         }
-        if (!a.smart) Tag("Aparat manual – nu poate fi pornit din aplicație", MaterialTheme.colorScheme.outline)
+        if (!a.smart) {
+            Tag("Aparat manual", MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (until != null) "Aplicația nu îl poate porni. Pornește-l tu – avem surplus până la ≈ $until." else "Aplicația nu îl poate porni. Îți putem aminti la surplus.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 !a.smart -> FilledTonalButton({ vm.start(a) }) { Text("Amintește-mi") }
@@ -269,7 +369,7 @@ private fun FitDetails(a: Appliance, surplus: Double, fits: Boolean, vm: HomeVie
 }
 
 private fun stateText(a: Appliance) = when (a.state) {
-    RunState.RunningSolar -> "În funcțiune – energie solară. Economie estimată: ${(a.kw * a.runHours * EnergyMath.PRICE_LEI_PER_KWH).fmt(2)} lei"
+    RunState.RunningSolar -> "În funcțiune – energie solară. Economie estimată: ${(a.cycleKwh * EnergyMath.PRICE_LEI_PER_KWH).fmt(2)} lei"
     RunState.RunningGrid -> "În funcțiune – parțial din rețea"
     RunState.Scheduled -> "Programat: pornește automat la surplus, ${a.scheduledAt}"
     RunState.Off -> "Oprit"

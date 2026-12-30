@@ -1,6 +1,7 @@
 package ro.solarcasa.data
 
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -40,9 +41,17 @@ object EnergyMath {
 
     data class Flows(val solar: Double, val house: Double, val battery: Double, val grid: Double, val balance: Balance)
 
+    /** The active profile changes the base load: heating, water heater and outlets (Sarcina 9). */
+    fun profileFactor(p: ProfileId): Double = when (p) {
+        ProfileId.Normal -> 1.0
+        ProfileId.Night -> 0.8
+        ProfileId.Vacation -> 0.3
+        ProfileId.Eco -> 0.85
+    }
+
     fun houseLoad(h: House): Double =
         if (h.gridDown) h.circuits.filter { it.on }.sumOf { it.kw }
-        else h.baseLoadKw + h.appliances.filter { it.state == RunState.RunningSolar || it.state == RunState.RunningGrid }.sumOf { it.kw }
+        else h.baseLoadKw * profileFactor(h.profile) + h.appliances.filter { it.state == RunState.RunningSolar || it.state == RunState.RunningGrid }.sumOf { it.kw }
 
     /** Splits the power between battery and grid. Positive battery = charging, positive grid = export. */
     fun flows(h: House): Flows {
@@ -62,6 +71,27 @@ object EnergyMath {
         return Flows(h.solarKw, house, battery, grid, balance)
     }
 
+    /** The five possible energy paths of the "Balanța acum" diagram, in kW. */
+    data class Paths(
+        val solarToHouse: Double,
+        val solarToBattery: Double,
+        val solarToGrid: Double,
+        val batteryToHouse: Double,
+        val gridToHouse: Double,
+    )
+
+    fun paths(f: Flows): Paths = Paths(
+        solarToHouse = min(f.solar, f.house),
+        solarToBattery = f.battery.coerceAtLeast(0.0),
+        solarToGrid = f.grid.coerceAtLeast(0.0),
+        batteryToHouse = (-f.battery).coerceAtLeast(0.0),
+        gridToHouse = (-f.grid).coerceAtLeast(0.0),
+    )
+
+    /** Savings of today: the base value plus the programs that run now on solar energy. */
+    fun savedTodayLei(h: House): Double =
+        h.savedTodayLei + h.appliances.filter { it.state == RunState.RunningSolar }.sumOf { it.cycleKwh } * PRICE_LEI_PER_KWH
+
     fun surplusKw(h: House): Double = h.solarKw - houseLoad(h)
 
     /** Hours until the battery reaches the reserve at a constant load. */
@@ -75,6 +105,18 @@ object EnergyMath {
     fun extraWinterGridKwhPerDay(reservePercent: Int): Double = BATTERY_KWH * (reservePercent - 10).coerceAtLeast(0) / 100
 
     // ---- Sarcina 1: sizing the PV system --------------------------------------------------------
+
+    /**
+     * Monthly consumption of the planned house. The base is the Florești house (4 persons, 140 m², heat pump,
+     * 6,800 kWh per year): 45% heat pump, which follows the area, and 55% household use, which follows the persons.
+     */
+    fun plannedConsumption(persons: Int = 4, areaM2: Int = 140, heatPump: Boolean = true): List<Double> {
+        val household = DemoData.plannedConsumption.sum() * 0.55 / 12
+        return DemoData.plannedConsumption.map { month ->
+            val heating = (month - household) * areaM2 / 140
+            household * (0.4 + 0.15 * persons) + if (heatPump) heating else 0.0
+        }
+    }
 
     data class Plan(
         val panels: Int,
@@ -135,7 +177,12 @@ object EnergyMath {
         val deficitMonths: Set<Int>,
     )
 
-    fun simulate(consumption: List<Double>, added: List<Double>, production: List<Double> = PVGIS_6KWP_CLUJ): Simulation {
+    fun simulate(
+        consumption: List<Double>,
+        added: List<Double>,
+        production: List<Double> = PVGIS_6KWP_CLUJ,
+        priceLei: Double = PRICE_LEI_PER_KWH,
+    ): Simulation {
         val after = consumption.zip(added) { c, a -> c + a }
         val gridBefore = consumption.sum() - coveredKwh(production, consumption)
         val gridAfter = after.sum() - coveredKwh(production, after)
@@ -144,16 +191,34 @@ object EnergyMath {
             consumptionAfter = after.sum(),
             coverageBefore = (100 * coveredKwh(production, consumption) / consumption.sum()).toInt(),
             coverageAfter = (100 * coveredKwh(production, after) / after.sum()).toInt(),
-            extraGridLeiPerYear = ((gridAfter - gridBefore) * PRICE_LEI_PER_KWH).toInt(),
+            extraGridLeiPerYear = ((gridAfter - gridBefore) * priceLei).toInt(),
             monthlyAfter = after,
             deficitMonths = after.indices.filter { after[it] > production[it] * 1.5 }.toSet(),
         )
     }
 
-    /** Coverage after adding [extraKwp] to the 6 kWp system. */
-    fun coverageWithExtension(consumption: List<Double>, extraKwp: Double): Int {
-        val production = PVGIS_6KWP_CLUJ.map { it * (6 + extraKwp) / 6 }
-        return (100 * coveredKwh(production, consumption) / consumption.sum()).toInt()
+    data class Extension(val panels: Int, val coveragePercent: Int, val costEur: Double, val savingsLeiPerYear: Double, val paybackYears: Double)
+
+    /**
+     * Effect of [extraKwp] more panels on the 6 kWp system. The savings count only the energy used by the house,
+     * not the energy sold, so the payback period is a careful (long) estimate.
+     */
+    fun extension(
+        consumption: List<Double>,
+        extraKwp: Double,
+        priceLei: Double = PRICE_LEI_PER_KWH,
+        costEurPerKwp: Double = COST_EUR_PER_KWP,
+    ): Extension {
+        val covered = coveredKwh(PVGIS_6KWP_CLUJ.map { it * (6 + extraKwp) / 6 }, consumption)
+        val savings = (covered - coveredKwh(PVGIS_6KWP_CLUJ, consumption)) * priceLei
+        val cost = extraKwp * costEurPerKwp
+        return Extension(
+            panels = ceil(extraKwp / PANEL_KW - 0.05).toInt(),
+            coveragePercent = (100 * covered / consumption.sum()).toInt(),
+            costEur = cost,
+            savingsLeiPerYear = savings,
+            paybackYears = if (savings > 0) cost * EUR_RON / savings else Double.POSITIVE_INFINITY,
+        )
     }
 
     // ---- Sarcina 8: electric car -----------------------------------------------------------------

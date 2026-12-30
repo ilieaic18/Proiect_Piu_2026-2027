@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 
 data class Series(val label: String, val values: List<Double>, val color: Color)
 
-/** Grouped bars. [highlight] marks groups with a warning background, [hatched] marks incomplete data. */
+/** Grouped bars. [highlight] marks groups with a warning background, [hatched] marks groups where the last series has incomplete data. */
 @Composable
 fun BarChart(
     labels: List<String>,
@@ -55,7 +55,7 @@ fun BarChart(
                     val h = (serie.values[i] / max * size.height * 0.95).toFloat()
                     val topLeft = Offset(left + group * 0.1f + s * bar, size.height - h)
                     drawRect(serie.color, topLeft, Size(bar * 0.9f, h))
-                    if (i in hatched) hatch(topLeft, Size(bar * 0.9f, h))
+                    if (i in hatched && s == series.lastIndex) hatch(topLeft, Size(bar * 0.9f, h))
                 }
             }
             drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), 2f)
@@ -67,16 +67,16 @@ fun BarChart(
 
 /** Two or more lines over the same hours (for example real vs. expected production). */
 @Composable
-fun LineChart(labels: List<String>, series: List<Series>, description: String, modifier: Modifier = Modifier) {
+fun LineChart(labels: List<String>, series: List<Series>, description: String, modifier: Modifier = Modifier, from: Double = 0.0, everyLabel: Boolean = false) {
     val axis = MaterialTheme.colorScheme.outline
-    val max = series.maxOf { it.values.max() }.coerceAtLeast(0.1)
+    val max = series.maxOf { it.values.max() }.coerceAtLeast(from + 0.1)
     Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = description }) {
         Canvas(Modifier.fillMaxWidth().height(160.dp)) {
             val step = size.width / (labels.size - 1)
             series.forEach { serie ->
                 val path = Path()
                 serie.values.forEachIndexed { i, v ->
-                    val p = Offset(i * step, (size.height - v / max * size.height * 0.95).toFloat())
+                    val p = Offset(i * step, (size.height - (v - from) / (max - from) * size.height * 0.95).toFloat())
                     if (i == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
                     drawCircle(serie.color, 5f, p)
                 }
@@ -84,7 +84,7 @@ fun LineChart(labels: List<String>, series: List<Series>, description: String, m
             }
             drawLine(axis, Offset(0f, size.height), Offset(size.width, size.height), 2f)
         }
-        AxisLabels(labels.mapIndexed { i, l -> if (i % 2 == 0) l else "" })
+        AxisLabels(labels.mapIndexed { i, l -> if (everyLabel || i % 2 == 0) l else "" })
         Legend(series)
     }
 }

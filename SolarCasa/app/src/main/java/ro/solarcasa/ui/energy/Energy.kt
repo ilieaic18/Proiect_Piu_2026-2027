@@ -50,6 +50,12 @@ import ro.solarcasa.navigation.ConsumerDetail
 import ro.solarcasa.ui.components.AiCard
 import ro.solarcasa.ui.components.BarChart
 import ro.solarcasa.ui.components.Heatmap
+import ro.solarcasa.ui.components.KeyValue
+import ro.solarcasa.ui.components.SegmentedChoice
+import ro.solarcasa.ui.components.TermHelp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 import ro.solarcasa.ui.components.InfoCard
 import ro.solarcasa.ui.components.PrimaryButton
 import ro.solarcasa.ui.components.ScreenScaffold
@@ -59,6 +65,7 @@ import ro.solarcasa.ui.fmt
 import ro.solarcasa.ui.kw
 import ro.solarcasa.ui.kwh
 import ro.solarcasa.ui.screenViewModel
+import ro.solarcasa.ui.signedLei
 import ro.solarcasa.ui.signedPercent
 
 class EnergyViewModel(private val repository: HouseRepository) : ViewModel() {
@@ -126,21 +133,35 @@ fun EnergyScreen(onNavigate: (Any) -> Unit) {
                 Text("Producție anuală: ${EnergyMath.PVGIS_6KWP_CLUJ.sum().kwh()} · Consum: ${DemoData.CONSUMPTION_2026.sum().kwh()}")
             }
         } else {
-            Text("Noiembrie 2026, față de octombrie", style = MaterialTheme.typography.titleMedium)
-            val max = DemoData.consumers.maxOf { it.kwh }.toFloat()
-            DemoData.consumers.forEach { c ->
-                InfoCard(Modifier.clickable { onNavigate(ConsumerDetail(c.id)) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        Text(c.kwh.kwh(), style = MaterialTheme.typography.titleSmall)
-                    }
-                    LinearProgressIndicator(progress = { c.kwh / max }, Modifier.fillMaxWidth(), drawStopIndicator = {})
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("${c.changePercent.signedPercent()} față de luna trecută", style = MaterialTheme.typography.bodyMedium)
-                        if (c.changePercent >= 30) Tag("! Neobișnuit", MaterialTheme.colorScheme.error)
-                        if (!c.measured) Tag("Estimat", MaterialTheme.colorScheme.outline)
-                    }
-                }
+            ConsumerList(onNavigate)
+        }
+    }
+}
+
+/** "Consumatori" as its own screen: the guide in "Ajutor" opens it directly. */
+@Composable
+fun ConsumersScreen(onNavigate: (Any) -> Unit, onBack: () -> Unit) = ScreenScaffold("Consumatori", onBack = onBack) { ConsumerList(onNavigate) }
+
+private enum class SortBy(val label: String) { Energy("După consum"), Growth("După creștere") }
+
+@Composable
+private fun ConsumerList(onNavigate: (Any) -> Unit) {
+    var sort by rememberSaveable { mutableStateOf(SortBy.Energy) }
+    Text("Noiembrie 2026, față de octombrie", style = MaterialTheme.typography.titleMedium)
+    SegmentedChoice(SortBy.entries, sort, { it.label }, { sort = it })
+    val max = DemoData.consumers.maxOf { it.kwh }.toFloat()
+    DemoData.consumers.sortedByDescending { if (sort == SortBy.Energy) it.kwh else it.changePercent }.forEach { c ->
+        InfoCard(Modifier.clickable { onNavigate(ConsumerDetail(c.id)) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                Text(c.kwh.kwh(), style = MaterialTheme.typography.titleSmall)
+            }
+            LinearProgressIndicator(progress = { c.kwh / max }, Modifier.fillMaxWidth(), drawStopIndicator = {})
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${c.changePercent.signedPercent()} față de luna trecută", style = MaterialTheme.typography.bodyMedium)
+                if (c.unusual) Tag("! Neobișnuit", MaterialTheme.colorScheme.error)
+                c.expected?.let { Tag(it, MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (!c.measured) Tag("Estimat", MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -156,12 +177,42 @@ fun ConsumerDetailScreen(id: String, onBack: () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
         )
         if (!c.measured) {
-            Tag("Estimat – aparatul nu are senzor separat", MaterialTheme.colorScheme.outline)
-            Text("Asistentul estimează consumul din tiparul de consum al casei.")
+            Tag("Nemăsurat separat – valoare estimată", MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Aparatul nu are senzor propriu. Asistentul estimează consumul din tiparul de consum al casei.")
         }
-        if (id == "boiler") BoilerFinding(vm)
+        c.expected?.let { Tag(it, MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (id == "boiler") BoilerFinding(vm) else ConsumerProfile(c)
     }
 }
+
+/** Every consumer has the same three answers: when it consumes, how it compares, what the user can do. */
+@Composable
+private fun ConsumerProfile(c: DemoData.Consumer) {
+    val hours = DemoData.hourly(c)
+    val constant = hours.max() - hours.min() < 0.001
+    val main = c.hours.joinToString(" și ") { "%02d:00 – %02d:00".format(it.first, (it.last + 1) % 24) }
+    val conclusion = if (constant) "Consumă la fel la orice oră." else "Consumă mai ales între $main."
+    Text(conclusion, style = MaterialTheme.typography.titleLarge)
+    InfoCard(title = "O zi medie, pe ore", icon = R.drawable.ic_schedule) {
+        BarChart(
+            List(24) { if (it % 6 == 0) "%02d".format(it) else "" },
+            listOf(Series("Wh", hours.map { it * 1000 }, MaterialTheme.colorScheme.secondary)),
+            description = conclusion, height = 120.dp,
+        )
+        Text("Total pe zi: ≈ ${(c.kwh / 30.0).fmt()} kWh", style = MaterialTheme.typography.bodyMedium)
+    }
+    InfoCard(title = "Față de luna trecută", icon = R.drawable.ic_bar_chart) {
+        KeyValue("Octombrie 2026", c.previousKwh.kwh())
+        KeyValue("Noiembrie 2026", c.kwh.kwh())
+        val lei = ((c.kwh - c.previousKwh) * EnergyMath.PRICE_LEI_PER_KWH).roundToInt()
+        KeyValue("Diferență", if (lei == 0) "fără schimbare" else lei.signedLei())
+    }
+    AiCard(title = "Ce poți face", text = c.advice, why = "Sfatul vine din orele de consum ale aparatului și din producția panourilor.")
+}
+
+/** First row of the heat map of the boiler; the night use starts on the third row, 28.10. */
+private val FIRST_NIGHT = LocalDate.of(2026, 10, 26)
+private val DAY_MONTH = DateTimeFormatter.ofPattern("d.MM")
 
 @Composable
 private fun BoilerFinding(vm: EnergyViewModel) {
@@ -171,14 +222,28 @@ private fun BoilerFinding(vm: EnergyViewModel) {
     var editing by rememberSaveable { mutableStateOf(false) }
 
     // A sentence with the conclusion comes before the heat map (Etapa 6, sarcina 12).
-    Text("Boilerul consumă în fiecare noapte între 01:00 și 05:00, din 28 octombrie.", style = MaterialTheme.typography.titleLarge)
+    if (!h.boilerVerified) {
+        Text("Boilerul consumă în fiecare noapte între 01:00 și 05:00, din 28 octombrie.", style = MaterialTheme.typography.titleLarge)
+    }
+    // After the check, the last 5 rows show the nights with the new program.
+    val nights = if (h.boilerVerified) DemoData.boilerHeatmap.drop(5) + List(5) { DemoData.boilerDayOnly } else DemoData.boilerHeatmap
     Heatmap(
-        DemoData.boilerHeatmap,
-        List(14) { "${5 + it}.11" },
-        description = "Harta consumului pe zile și ore: în ultimele 12 nopți boilerul consumă între orele 1 și 5.",
+        nights,
+        List(14) { FIRST_NIGHT.plusDays(it + if (h.boilerVerified) 5L else 0L).format(DAY_MONTH) },
+        description = if (h.boilerVerified) "Harta consumului: în ultimele 5 nopți boilerul nu mai consumă între orele 1 și 5."
+        else "Harta consumului pe zile și ore: în ultimele 12 nopți boilerul consumă între orele 1 și 5.",
     )
+    Text("Rândurile sunt zile, coloanele sunt ore. Culoarea mai închisă înseamnă consum mai mare.", style = MaterialTheme.typography.bodySmall)
     when {
-        h.boilerScheduled -> Tag("Program aplicat: $window", MaterialTheme.colorScheme.primary)
+        h.boilerVerified -> InfoCard(title = "Problema este rezolvată", icon = R.drawable.ic_check_circle) {
+            Text("După 5 nopți cu noul program, boilerul nu mai consumă între 01:00 și 05:00.", style = MaterialTheme.typography.bodyLarge)
+            KeyValue("Consum pe noapte", "3,0 kWh → 0,1 kWh")
+            KeyValue("Economie", "≈ 58 lei pe lună")
+        }
+        h.boilerScheduled -> {
+            Tag("Program aplicat: $window", MaterialTheme.colorScheme.primary)
+            Text("Verificăm rezultatul după 5 nopți și te anunțăm.", style = MaterialTheme.typography.bodyMedium)
+        }
         h.boilerFeedbackWrong -> Text("Ai marcat explicația ca greșită. Asistentul nu o mai propune.")
         else -> AiCard(
             SolarAssistant.BOILER_FINDING,
@@ -218,7 +283,7 @@ fun BatterySettingsScreen(onBack: () -> Unit) {
         Text("Rezervă minimă: $reserve%", style = MaterialTheme.typography.headlineSmall)
         Slider(
             value = reserve.toFloat(),
-            onValueChange = { reserve = it.toInt() },
+            onValueChange = { reserve = it.roundToInt() },
             valueRange = EnergyMath.MIN_RESERVE_PERCENT.toFloat()..50f,
             steps = 8,
             modifier = Modifier.semantics { stateDescription = "$reserve la sută" },
@@ -227,7 +292,9 @@ fun BatterySettingsScreen(onBack: () -> Unit) {
         // The consequence of each value, in hours and kWh (Etapa 5, sarcina 11).
         Text(
             "Bateria nu va coborî sub $reserve%. În caz de pană de curent ai mereu ${vm.essentialHoursAt(reserve)} pentru consumatorii esențiali. " +
-                "Din rețea vei cumpăra în plus ≈ ${EnergyMath.extraWinterGridKwhPerDay(reserve).fmt()} kWh pe zi, iarna.",
+                EnergyMath.extraWinterGridKwhPerDay(reserve).let {
+                    if (it == 0.0) "Nu cumperi energie în plus din rețea." else "Din rețea vei cumpăra în plus ≈ ${it.fmt()} kWh pe zi, iarna."
+                },
             style = MaterialTheme.typography.bodyLarge,
         )
         if (h.batteryPercent < reserve) {
@@ -237,14 +304,22 @@ fun BatterySettingsScreen(onBack: () -> Unit) {
             // The suggestion states the new value and lets the user keep the old one (Etapa 6, sarcina 11).
             AiCard(
                 title = "Sugestie sezonieră",
-                text = "Iarna recomandăm 25%, vara 15%. Vrei să schimb automat valoarea pe 1 aprilie și pe 1 noiembrie?",
+                text = (if (reserve == 25) "Iarna recomandăm 25%, exact valoarea ta. " else "Iarna: 25% în loc de $reserve%. ") +
+                    "Vara: 15%. Vrei să schimb automat valoarea pe 1 aprilie și pe 1 noiembrie?",
                 why = "Iarna penele de curent sunt mai dese și producția este mică. Vara bateria se încarcă zilnic din soare.",
             ) {
                 Button({ reserve = 25; seasonal = true; suggestionHandled = true }) { Text("Aplică: 25% acum, 15% din aprilie") }
                 OutlinedButton({ suggestionHandled = true }) { Text("Păstrez $reserve%") }
             }
         }
-        if (seasonal) Tag("Schimbare automată: 25% iarna, 15% vara", MaterialTheme.colorScheme.primary)
+        if (seasonal) {
+            InfoCard(title = "Schimbare automată", icon = R.drawable.ic_calendar_month) {
+                KeyValue("1 noiembrie", "25% (iarna)")
+                KeyValue("1 aprilie", "15% (vara)")
+                TextButton({ seasonal = false; suggestionHandled = false }) { Text("Renunță la schimbarea automată") }
+            }
+        }
+        TermHelp("Rezervă minimă", "Autonomie")
         PrimaryButton("Salvează", { vm.saveReserve(reserve, seasonal); onBack() })
     }
 }

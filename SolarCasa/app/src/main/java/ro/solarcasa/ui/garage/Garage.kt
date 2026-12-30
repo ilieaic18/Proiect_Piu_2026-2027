@@ -28,11 +28,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import androidx.lifecycle.viewModelScope
+import kotlin.math.roundToInt
 import ro.solarcasa.R
+import ro.solarcasa.ui.components.KeyValue
 import ro.solarcasa.data.Car
 import ro.solarcasa.data.ChargeMode
 import ro.solarcasa.data.EnergyMath
 import ro.solarcasa.data.HouseRepository
+import ro.solarcasa.data.SolarAssistant
 import ro.solarcasa.ui.components.AiCard
 import ro.solarcasa.ui.components.InfoCard
 import ro.solarcasa.ui.components.PrimaryButton
@@ -48,12 +52,18 @@ class GarageViewModel(private val repository: HouseRepository) : ViewModel() {
     private val state = MutableStateFlow(repository.house.value.car)
     val car = state.asStateFlow()
 
+    /** What the station really does now. [car] is the form, before "Salvează". */
+    val saved = repository.uiState(viewModelScope) { it.car }
+
     fun edit(change: (Car) -> Car) = state.update(change)
+
+    fun changed(form: Car, saved: Car) = form.mode != saved.mode || form.minPercent != saved.minPercent ||
+        form.minTime != saved.minTime || form.acceptGrid != saved.acceptGrid
 
     fun plan(c: Car) = EnergyMath.carPlan(c, tomorrowSurplusKwh, sunStartsAfterMinTime = c.minTime < "10:00")
 
     fun save() {
-        val c = state.value
+        val c = repository.house.value.car.withForm(state.value)
         val p = plan(c)
         val text = when {
             c.mode == ChargeMode.Normal -> "Mașina se încarcă acum, din orice sursă."
@@ -62,14 +72,22 @@ class GarageViewModel(private val repository: HouseRepository) : ViewModel() {
             else -> "Mașina se va încărca mâine între ~10:00 și ~15:00, estimat până la ${p.finalPercent}%. Te anunțăm când pornește încărcarea."
         }
         val old = repository.house.value.car
-        repository.perform(text, undo = { it.copy(car = old) }) { it.copy(car = c.copy(plan = text)) }
+        repository.perform(text, undo = { h -> h.copy(car = h.car.withForm(old).copy(plan = old.plan)) }) { h -> h.copy(car = h.car.withForm(c).copy(plan = text)) }
     }
 }
+
+private const val FULL_CHARGE = 80
+private const val STATION_KW = 7.4
+
+/** The settings of [form] on the current state of the car (level, connection, charge). */
+private fun Car.withForm(form: Car) = copy(mode = form.mode, minPercent = form.minPercent, minTime = form.minTime, acceptGrid = form.acceptGrid)
 
 @Composable
 fun GarageScreen(onBack: () -> Unit) {
     val vm = screenViewModel { GarageViewModel(it) }
-    val car by vm.car.collectAsStateWithLifecycle()
+    val form by vm.car.collectAsStateWithLifecycle()
+    val saved by vm.saved.collectAsStateWithLifecycle()
+    val car = saved.withForm(form)
     val plan = vm.plan(car)
     ScreenScaffold("Garaj", onBack = onBack) {
         InfoCard(title = "Stația de încărcare", icon = R.drawable.ic_ev_station) {
@@ -79,7 +97,8 @@ fun GarageScreen(onBack: () -> Unit) {
                 // Sarcina 8, E1
                 Text("Mașina nu este conectată. Setarea se salvează pentru următoarea conectare.")
             }
-            car.plan?.let { Tag("Program activ", MaterialTheme.colorScheme.primary); Text(it) }
+            saved.charging?.let { Tag("Se încarcă acum", MaterialTheme.colorScheme.primary); Text(it) }
+            saved.plan?.let { Tag("Program activ", MaterialTheme.colorScheme.primary); Text(it) }
         }
 
         Text("Mod de încărcare", style = MaterialTheme.typography.titleMedium)
@@ -100,7 +119,7 @@ fun GarageScreen(onBack: () -> Unit) {
         if (car.mode != ChargeMode.Normal) {
             Text("Nivel minim garantat: ${car.minPercent}% până la ${car.minTime}", style = MaterialTheme.typography.titleMedium)
             Slider(
-                car.minPercent.toFloat(), { v -> vm.edit { it.copy(minPercent = v.toInt()) } },
+                car.minPercent.toFloat(), { v -> vm.edit { it.copy(minPercent = v.roundToInt()) } },
                 valueRange = 0f..80f, steps = 7,
                 modifier = Modifier.semantics { stateDescription = "${car.minPercent} la sută" },
             )
@@ -127,11 +146,27 @@ fun GarageScreen(onBack: () -> Unit) {
                     Button({ vm.edit { it.copy(acceptGrid = false) } }) { Text("✓ Nu, doar soare") }
                 }
             }
+        }
+        // The consequence is always visible, for every mode, before the user saves (Etapa 6, sarcina 8).
+        InfoCard(title = "Rezultat estimat", icon = R.drawable.ic_schedule) {
+            val needed = (FULL_CHARGE - car.percent).coerceAtLeast(0) * car.capacityKwh / 100.0
+            val fromGrid = car.mode == ChargeMode.Smart || (car.mode == ChargeMode.SolarOnly && car.acceptGrid)
             Text(
-                if (car.acceptGrid) "Rezultat: ${car.minPercent}% la ${car.minTime}, apoi soare până la ${plan.finalPercent}%."
-                else "Rezultat: mașina NU va avea ${car.minPercent}% dimineață; mâine seară va avea ≈ ${plan.finalPercent}%.",
+                when {
+                    car.mode == ChargeMode.Normal ->
+                        "Mașina se încarcă imediat până la $FULL_CHARGE%, în ${SolarAssistant.hours(needed / STATION_KW)}."
+                    fromGrid -> "Până la ${car.minTime}: ${car.minPercent.coerceAtLeast(car.percent)}%. Mâine seară: ≈ ${vm.plan(car.copy(acceptGrid = true)).finalPercent}%."
+                    plan.gridKwhForMinimum > 0 -> "Mașina NU va avea ${car.minPercent}% la ${car.minTime}. Mâine seară: ≈ ${plan.finalPercent}%."
+                    else -> "Mâine seară: ≈ ${plan.finalPercent}%, numai din soare."
+                },
                 style = MaterialTheme.typography.titleMedium,
             )
+            when {
+                car.mode == ChargeMode.Normal ->
+                    KeyValue("Cost, dacă vine toată din rețea", "≈ ${(needed * EnergyMath.PRICE_LEI_PER_KWH).fmt(0)} lei (${needed.fmt(0)} kWh)")
+                fromGrid && plan.gridKwhForMinimum > 0 -> KeyValue("Din rețea", "≈ ${plan.gridCostLei.fmt(0)} lei (${plan.gridKwhForMinimum.fmt(0)} kWh)")
+                else -> KeyValue("Din rețea", "0 lei")
+            }
         }
         if (car.mode == ChargeMode.SolarOnly) {
             // Sarcina 8, E2
@@ -140,6 +175,6 @@ fun GarageScreen(onBack: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        PrimaryButton("Salvează", vm::save)
+        PrimaryButton(if (vm.changed(car, saved)) "Salvează" else "Salvat", vm::save, enabled = vm.changed(car, saved))
     }
 }

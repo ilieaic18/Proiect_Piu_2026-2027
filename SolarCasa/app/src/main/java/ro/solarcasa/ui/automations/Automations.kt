@@ -10,11 +10,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,9 +40,11 @@ import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.data.ProfileId
 import ro.solarcasa.data.Rule
 import ro.solarcasa.data.RuleDraft
+import ro.solarcasa.data.RunState
 import ro.solarcasa.data.SolarAssistant
 import ro.solarcasa.navigation.ProfileDetail
 import ro.solarcasa.navigation.RuleBuilder
+import ro.solarcasa.navigation.Tab
 import ro.solarcasa.ui.components.InfoCard
 import ro.solarcasa.ui.components.PrimaryButton
 import ro.solarcasa.ui.components.ScreenScaffold
@@ -49,31 +56,35 @@ import java.time.format.DateTimeFormatter
 
 /** Saves a rule from the builder or from the assistant; "Anulează" removes it again. */
 fun HouseRepository.saveRule(draft: RuleDraft, priority: String) {
+    val old = house.value.rules.firstOrNull { it.id == draft.ruleId }
     val rule = Rule(
-        id = "rule-${System.nanoTime()}",
-        name = ruleName(draft.condition),
+        id = old?.id ?: "rule-${System.nanoTime()}",
+        name = draft.name?.trim()?.ifEmpty { null } ?: ruleName(draft.condition),
         condition = draft.condition.orEmpty(),
         action = actionText(draft) + " · prioritate: $priority",
         window = "${draft.from} – ${draft.to}",
         byAssistant = draft.byAssistant,
+        draft = draft,
     )
+    val check = if (rule.condition.startsWith("Prognoza")) " Este verificată în fiecare seară la 21:00, pe baza prognozei." else ""
     perform(
-        "Regula „${rule.name}” a fost salvată. Este verificată în fiecare seară la 21:00, pe baza prognozei.",
-        undo = { h -> h.copy(rules = h.rules - rule) },
-    ) { h -> h.copy(rules = h.rules + rule) }
+        "Regula „${rule.name}” a fost salvată.$check",
+        undo = { h -> h.copy(rules = if (old == null) h.rules.filter { it.id != rule.id } else h.rules.map { if (it.id == old.id) old else it }) },
+    ) { h -> h.copy(rules = if (old == null) h.rules + rule else h.rules.map { if (it.id == old.id) rule else it }) }
 }
 
 fun actionText(d: RuleDraft) = when (d.device) {
-    SolarAssistant.HEAT_PUMP -> "${d.device} → mod economic (${d.temperature} °C)"
+    SolarAssistant.HEAT_PUMP -> "${d.device} → mod economic (${d.temperature}\u00A0°C)"
     null -> ""
     else -> d.device
 }
 
-private fun ruleName(condition: String?) = when (condition) {
+fun ruleName(condition: String?) = when (condition) {
     SolarAssistant.CLOUDY_CONDITION -> "Economic în zile înnorate"
     SolarAssistant.RAIN_CONDITION -> "Economic în zile cu ploaie"
     SolarAssistant.COLD_CONDITION -> "Protecție la îngheț"
-    else -> "Regulă nouă"
+    null -> "Regulă nouă"
+    else -> condition.substringBefore(" (").take(40)
 }
 
 class AutomationsViewModel(private val repository: HouseRepository) : ViewModel() {
@@ -83,6 +94,14 @@ class AutomationsViewModel(private val repository: HouseRepository) : ViewModel(
         if (on) "Regula „${rule.name}” este activă" else "Regula „${rule.name}” este oprită",
         undo = { h -> h.copy(rules = h.rules.map { if (it.id == rule.id) rule else it }) },
     ) { h -> h.copy(rules = h.rules.map { if (it.id == rule.id) it.copy(enabled = on) else it }) }
+
+    fun delete(rule: Rule) {
+        val index = repository.house.value.rules.indexOf(rule)
+        repository.perform(
+            "Regula „${rule.name}” a fost ștearsă",
+            undo = { h -> h.copy(rules = h.rules.toMutableList().apply { add(index.coerceIn(0, size), rule) }) },
+        ) { h -> h.copy(rules = h.rules - rule) }
+    }
 
     fun activate(profile: ProfileId, until: String?) {
         val old = repository.house.value
@@ -98,9 +117,9 @@ fun AutomationsScreen(onNavigate: (Any) -> Unit) {
     val vm = screenViewModel { AutomationsViewModel(it) }
     val h by vm.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    ScreenScaffold("Automatizări") {
+    ScreenScaffold("Automatizări", subtitle = Tab.Automations.hint) {
         PrimaryTabRow(selectedTabIndex = tab) {
-            listOf("Reguli", "Profiluri").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) }
+            listOf("Reguli", "Profiluri").forEachIndexed { i, t -> androidx.compose.material3.Tab(tab == i, { tab = i }, text = { Text(t) }) }
         }
         if (tab == 0) {
             h.rules.forEach { rule ->
@@ -108,6 +127,7 @@ fun AutomationsScreen(onNavigate: (Any) -> Unit) {
                     Text("DACĂ ${rule.condition}", style = MaterialTheme.typography.bodyLarge)
                     Text("ATUNCI ${rule.action}", style = MaterialTheme.typography.bodyLarge)
                     Text("Interval: ${rule.window}", style = MaterialTheme.typography.bodyMedium)
+                    rule.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
                     if (rule.byAssistant) Tag("Creată de asistent", MaterialTheme.colorScheme.tertiary)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(rule.enabled, role = Role.Switch) { vm.toggle(rule, it) },
@@ -115,6 +135,10 @@ fun AutomationsScreen(onNavigate: (Any) -> Unit) {
                     ) {
                         Text(if (rule.enabled) "Activă" else "Oprită", Modifier.weight(1f))
                         Switch(rule.enabled, onCheckedChange = null)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rule.draft?.let { d -> OutlinedButton({ onNavigate(RuleBuilder(d.copy(name = rule.name, ruleId = rule.id))) }) { Text("Modifică") } }
+                        TextButton({ vm.delete(rule) }) { Text("Șterge") }
                     }
                 }
             }
@@ -134,20 +158,20 @@ private data class ProfileInfo(val summary: String, val changes: List<String>, v
 
 private fun profileInfo(p: ProfileId) = when (p) {
     ProfileId.Normal -> ProfileInfo(
-        "Confortul obișnuit al casei.", listOf("încălzire 22 °C", "boiler din surplus solar"), listOf("toți consumatorii"), 0,
+        "Confortul obișnuit al casei.", listOf("încălzire 22\u00A0°C", "boiler din surplus solar"), listOf("toți consumatorii"), 0,
     )
     ProfileId.Night -> ProfileInfo(
-        "Consum redus pe timpul nopții.", listOf("încălzire 19 °C", "lumini exterioare oprite"),
+        "Consum redus pe timpul nopții.", listOf("încălzire 19\u00A0°C", "lumini exterioare oprite"),
         listOf("alarmă și camere", "frigider", "router"), 2,
     )
     ProfileId.Vacation -> ProfileInfo(
-        "Consum minim când lipsiți de acasă. Surplusul se vinde în rețea.",
-        listOf("încălzire 16 °C", "boiler oprit", "prize neesențiale oprite"),
+        "Casa goală: doar securitate și frigider. Surplusul se vinde în rețea.",
+        listOf("încălzire 16\u00A0°C", "boiler oprit", "prize neesențiale oprite"),
         listOf("alarmă și camere", "frigider", "ventilație minimă"), 21,
     )
     ProfileId.Eco -> ProfileInfo(
         "Aparatele mari pornesc doar din surplus; bateria păstrează 30% seara.",
-        listOf("încălzire 20 °C", "aparate mari doar din surplus"), listOf("toți consumatorii"), 4,
+        listOf("încălzire 20\u00A0°C", "aparate mari doar din surplus"), listOf("toți consumatorii"), 4,
     )
 }
 
@@ -157,6 +181,7 @@ fun ProfileDetailScreen(id: ProfileId, onBack: () -> Unit) {
     val h by vm.uiState.collectAsStateWithLifecycle()
     val info = profileInfo(id)
     var days by rememberSaveable { mutableIntStateOf(10) }
+    var pickDate by rememberSaveable { mutableStateOf(false) }
     var hour by rememberSaveable { mutableStateOf("18:00") }
     var prepare by rememberSaveable { mutableStateOf(true) }
     var windowWarning by rememberSaveable { mutableStateOf(false) }
@@ -170,10 +195,17 @@ fun ProfileDetailScreen(id: ProfileId, onBack: () -> Unit) {
         Text(info.summary, style = MaterialTheme.typography.bodyLarge)
         InfoCard(title = "Ce se schimbă", icon = R.drawable.ic_tune) { info.changes.forEach { Text("• $it") } }
         InfoCard(title = "Ce rămâne pornit", icon = R.drawable.ic_check_circle) { info.stays.forEach { Text("• $it") } }
+        val running = h.appliances.filter { it.state == RunState.RunningSolar || it.state == RunState.RunningGrid }
+        if (id == ProfileId.Vacation && running.isNotEmpty()) {
+            InfoCard(title = "Aparate în funcțiune", icon = R.drawable.ic_warning, container = MaterialTheme.colorScheme.secondaryContainer) {
+                Text("${running.joinToString { it.name }}: programul se termină normal, apoi priza se oprește.")
+            }
+        }
         if (id == ProfileId.Vacation) {
             Text("Până când?", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(3, 7, 10, 14).forEach { d -> FilterChip(days == d, { days = d }, label = { Text("$d zile") }) }
+                FilterChip(days !in listOf(3, 7, 10, 14), { pickDate = true }, label = { Text("Altă dată…") })
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("08:00", "12:00", "18:00", "22:00").forEach { t -> FilterChip(hour == t, { hour = t }, label = { Text(t) }) }
@@ -184,7 +216,7 @@ fun ProfileDetailScreen(id: ProfileId, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Checkbox(prepare, onCheckedChange = null)
-                Text("Pregătește casa pentru întoarcere: încălzire 21 °C și boiler pornit cu 3 ore înainte", Modifier.padding(start = 8.dp))
+                Text("Pregătește casa pentru întoarcere: încălzire 21\u00A0°C și boiler pornit cu 3 ore înainte", Modifier.padding(start = 8.dp))
             }
             Text("Economie estimată: ≈ ${info.leiPerDay * days} lei", style = MaterialTheme.typography.titleMedium)
         }
@@ -196,6 +228,8 @@ fun ProfileDetailScreen(id: ProfileId, onBack: () -> Unit) {
         }
     }
 
+    if (pickDate) ReturnDateDialog(days, onDismiss = { pickDate = false }) { days = it; pickDate = false }
+
     if (windowWarning) {
         AlertDialog(
             onDismissRequest = { windowWarning = false },
@@ -205,4 +239,26 @@ fun ProfileDetailScreen(id: ProfileId, onBack: () -> Unit) {
             dismissButton = { TextButton({ windowWarning = false }) { Text("Închid fereastra") } },
         )
     }
+}
+
+/** "Altă dată": a calendar that allows only days after today. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReturnDateDialog(days: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val today = LocalDate.now()
+    val dayMs = 86_400_000L
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = today.plusDays(days.toLong()).toEpochDay() * dayMs,
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis / dayMs > today.toEpochDay()
+            override fun isSelectableYear(year: Int) = year in today.year..today.year + 1
+        },
+    )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton({ state.selectedDateMillis?.let { onPick((it / dayMs - today.toEpochDay()).toInt()) } }, enabled = state.selectedDateMillis != null) { Text("Alege") }
+        },
+        dismissButton = { TextButton(onDismiss) { Text("Renunță") } },
+    ) { DatePicker(state, title = { Text("Când te întorci?", Modifier.padding(start = 24.dp, top = 16.dp)) }) }
 }

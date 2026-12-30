@@ -28,10 +28,12 @@ import ro.solarcasa.R
 import ro.solarcasa.data.EnergyMath
 import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.data.RunState
+import ro.solarcasa.navigation.AppSettingsRoute
 import ro.solarcasa.navigation.Appliances
 import ro.solarcasa.navigation.BatterySettings
 import ro.solarcasa.navigation.DemoScenarios
 import ro.solarcasa.navigation.Garage
+import ro.solarcasa.navigation.HelpCenter
 import ro.solarcasa.navigation.History
 import ro.solarcasa.navigation.Tab
 import ro.solarcasa.ui.components.InfoCard
@@ -63,7 +65,7 @@ class MoreViewModel(repository: HouseRepository) : ViewModel() {
     }
 }
 
-/** On phones, Garaj, Planificare, Prosumator, Istoric acțiuni and Scenarii demo open only from here. */
+/** On phones, Garaj, Planificare, Prosumator, Setări, Istoric acțiuni and Scenarii demo open only from here. */
 @Composable
 fun MoreScreen(onNavigate: (Any) -> Unit, onSelectTab: (Tab) -> Unit) {
     val vm = screenViewModel { MoreViewModel(it) }
@@ -88,8 +90,10 @@ fun MoreScreen(onNavigate: (Any) -> Unit, onSelectTab: (Tab) -> Unit) {
         // Etapa 6: users can look for the battery reserve in the general settings, so the link is also here.
         Section("Setări") {
             MoreItem(R.drawable.ic_battery_5_bar, "Setări baterie", "Rezervă minimă: ${ui.reservePercent}%") { onNavigate(BatterySettings) }
+            MoreItem(R.drawable.ic_settings, "Setările aplicației", "Text mare, contrast, notificări, familie") { onNavigate(AppSettingsRoute) }
         }
         Section("Aplicație") {
+            MoreItem(R.drawable.ic_help, "Ajutor", "Ghiduri pentru fiecare sarcină și dicționar") { onNavigate(HelpCenter) }
             MoreItem(
                 R.drawable.ic_history, "Istoric acțiuni",
                 if (ui.actions == 0) "Nicio acțiune încă" else "Acțiuni în această sesiune: ${ui.actions}",
@@ -131,7 +135,7 @@ private fun MoreItem(@DrawableRes icon: Int, title: String, subtitle: String, op
 @Composable
 private fun About() {
     InfoCard(title = "SolarCasa ${BuildConfig.VERSION_NAME}", icon = R.drawable.ic_solar_power) {
-        Text("Prototip de nivel înalt (Etapa 7) pentru proiectul PIU 2026, Echipa 6.")
+        Text("Versiunea finală (Etapa 9) pentru proiectul PIU 2026, Echipa 6.")
         Text("Casa demo: Cluj-Napoca, panouri de 6 kWp, baterie de 10 kWh.")
         Text(
             "Surse: producția din PVGIS 5.3 (Comisia Europeană), prețurile din ofertele pentru 2026, " +

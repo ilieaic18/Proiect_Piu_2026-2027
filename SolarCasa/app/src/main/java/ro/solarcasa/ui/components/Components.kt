@@ -1,6 +1,21 @@
 package ro.solarcasa.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import ro.solarcasa.data.Help
+import ro.solarcasa.ui.theme.LocalHighContrast
+import ro.solarcasa.ui.theme.LocalReduceMotion
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -37,8 +52,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -67,6 +84,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -78,18 +96,30 @@ import kotlin.math.roundToInt
 /** Actions of the top bar on every screen (the "Alerte" bell). The app provides them. */
 val LocalTopBarActions = staticCompositionLocalOf<@Composable RowScope.() -> Unit> { {} }
 
-/** Standard screen: top bar, scrollable content limited to 720 dp on tablets, space for the assistant button. */
+/**
+ * Standard screen: top bar, scrollable content limited to 720 dp on tablets, space for the assistant button.
+ * With [onRefresh], the user can pull the content down to read new data.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScreenScaffold(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     onBack: (() -> Unit)? = null,
+    onRefresh: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(title) },
+            title = {
+                Column {
+                    // A long title (an alert) uses a smaller style, so it is not cut.
+                    val style = if (title.length > 24) MaterialTheme.typography.titleMedium else LocalTextStyle.current
+                    Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = style)
+                    if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                }
+            },
             navigationIcon = {
                 if (onBack != null) {
                     IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = "Înapoi") }
@@ -97,14 +127,36 @@ fun ScreenScaffold(
             },
             actions = LocalTopBarActions.current,
         )
-        Box(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                content()
-                Spacer(Modifier.height(96.dp))
-            }
+        if (onRefresh == null) {
+            ScreenContent(Modifier.weight(1f), content)
+        } else {
+            var refreshing by remember { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+            PullToRefreshBox(
+                isRefreshing = refreshing,
+                onRefresh = {
+                    scope.launch {
+                        refreshing = true
+                        delay(600) // time to see the indicator; the demo data are local
+                        onRefresh()
+                        refreshing = false
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            ) { ScreenContent(Modifier.fillMaxSize(), content) }
+        }
+    }
+}
+
+@Composable
+private fun ScreenContent(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Box(modifier.fillMaxWidth().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+        Column(
+            Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            content()
+            Spacer(Modifier.height(96.dp))
         }
     }
 }
@@ -126,7 +178,8 @@ fun InfoCard(
     container: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container)) {
+    val border = if (LocalHighContrast.current) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
+    Card(modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = container), border = border) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (title != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -199,15 +252,77 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 }
 
 @Composable
-fun <T> SegmentedChoice(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> SegmentedChoice(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: (T) -> Boolean = { true },
+) {
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, option ->
             SegmentedButton(
                 selected = option == selected,
                 onClick = { onSelect(option) },
+                enabled = enabled(option),
                 shape = SegmentedButtonDefaults.itemShape(i, options.size),
             ) { Text(label(option), maxLines = 2) }
         }
+    }
+}
+
+/** "Ce înseamnă?": the explanation of a technical word opens in place, so the user does not leave the task. */
+@Composable
+fun TermHelp(vararg terms: String) {
+    var open by rememberSaveable { mutableStateOf<String?>(null) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_help), contentDescription = null, Modifier.size(20.dp))
+        Text("Ce înseamnă:", style = MaterialTheme.typography.bodyMedium)
+        terms.forEach { t ->
+            val word = t.replaceFirstChar { if (t.drop(1).any(Char::isUpperCase)) it else it.lowercaseChar() }
+            FilterChip(
+                open == t, { open = if (open == t) null else t },
+                label = { Text(word) }, modifier = Modifier.semantics { contentDescription = "Ce înseamnă $word?" },
+            )
+        }
+    }
+    open?.let {
+        Text(
+            "$it: ${Help.term(it).explanation}",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+    }
+}
+
+/** One option of a list: radio button, title and optional explanation; the whole row is the touch target. */
+@Composable
+fun ChoiceRow(text: String, selected: Boolean, detail: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected, onClick = null)
+        Column(Modifier.padding(start = 8.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** One setting: title, explanation and switch; the whole row is the touch target. */
+@Composable
+fun SwitchRow(title: String, note: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (note != null) Text(note, style = MaterialTheme.typography.bodyMedium)
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -222,9 +337,10 @@ fun SlideToConfirm(text: String, onConfirm: () -> Unit, modifier: Modifier = Mod
     var width by remember { mutableIntStateOf(0) }
     var offset by remember { mutableFloatStateOf(0f) }
     val max = (width - handlePx).coerceAtLeast(1f)
-    val hint by rememberInfiniteTransition(label = "hint").animateFloat(
+    val animated by rememberInfiniteTransition(label = "hint").animateFloat(
         0.4f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "hintAlpha",
     )
+    val hint = if (LocalReduceMotion.current) 1f else animated
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier

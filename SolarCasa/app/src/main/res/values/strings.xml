@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">SolarCasa</string>
+    <string name="widget_name">Balanța acum</string>
+    <string name="widget_description">Arată dacă produci mai mult decât consumi.</string>
 </resources>

@@ -13,11 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,50 +28,61 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import ro.solarcasa.MainActivity
 import ro.solarcasa.R
-import ro.solarcasa.data.DemoData
-import ro.solarcasa.data.EnergyMath
+import ro.solarcasa.data.DemoEvent
 import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.data.Scenario
-import ro.solarcasa.data.SolarAssistant
+import ro.solarcasa.data.blocked
+import ro.solarcasa.data.play
+import ro.solarcasa.data.pushFor
 import ro.solarcasa.ui.Notifier
 import ro.solarcasa.ui.components.InfoCard
 import ro.solarcasa.ui.components.ScreenScaffold
 import ro.solarcasa.ui.components.SectionTitle
+import ro.solarcasa.ui.components.SwitchRow
 import ro.solarcasa.ui.screenViewModel
 
 /** "Scenarii demo": the presenter loads the moments of the Etapa 5 scenarios and their error cases. */
 class DemoViewModel(private val repository: HouseRepository) : ViewModel() {
-    data class UiState(val scenario: Scenario, val staleData: Boolean, val carConnected: Boolean)
+    data class UiState(
+        val scenario: Scenario,
+        val staleData: Boolean,
+        val carConnected: Boolean,
+        val online: Boolean,
+        val newSystem: Boolean,
+        val blocked: Map<DemoEvent, String>,
+    )
 
-    data class Push(val id: Int, val title: String, val text: String, val open: String)
-
-    val uiState = repository.uiState(viewModelScope) { UiState(it.scenario, it.dataAgeMin > 5, it.car.connected) }
-
-    /** Loads the moment and returns its push notification, if the Etapa 5 scenario starts from one. */
-    fun start(scenario: Scenario): Push? {
-        repository.loadScenario(scenario)
-        val h = repository.house.value
-        val alert = DemoData.stringAlert
-        return when (scenario) {
-            Scenario.ProductionFault -> Push(1, alert.title, alert.summary, MainActivity.OPEN_ALERT + alert.id)
-            Scenario.GridOutage -> Push(2, "Pană de curent", "Casa funcționează pe baterie (${h.batteryPercent}%).", MainActivity.OPEN_EMERGENCY)
-            Scenario.LongOutage -> {
-                val left = SolarAssistant.hours(EnergyMath.autonomyHours(h.batteryPercent, h.reservePercent, EnergyMath.houseLoad(h)))
-                Push(
-                    2, "Bateria: ${h.batteryPercent}% – $left rămase",
-                    "Casa este în pană de curent de 6 ore. Funcționează doar consumatorii esențiali.", MainActivity.OPEN_EMERGENCY,
-                )
-            }
-            Scenario.SunnyNoon, Scenario.CloudyMorning -> null
-        }
+    val uiState = repository.uiState(viewModelScope) { h ->
+        UiState(
+            scenario = h.scenario,
+            staleData = h.dataAgeMin > 5,
+            carConnected = h.car.connected,
+            online = h.online,
+            newSystem = h.newSystem,
+            blocked = DemoEvent.entries.mapNotNull { e -> e.blocked(h)?.let { e to it } }.toMap(),
+        )
     }
+
+    /** Loads the moment and sends its notification, if the Etapa 5 scenario starts from one. */
+    fun start(scenario: Scenario) {
+        repository.loadScenario(scenario)
+        repository.pushFor(scenario)
+    }
+
+    fun play(event: DemoEvent) = repository.play(event)
+
+    fun setOnline(on: Boolean) = repository.setOnline(on)
+
+    /** Sarcina 4, E2 and Sarcina 10, E1: the system has less than 3 months of history. */
+    fun setNewSystem(on: Boolean) = repository.set { it.copy(newSystem = on) }
 
     /** Sarcina 2, E3: inverter data older than 5 minutes. */
     fun setStaleData(on: Boolean) = repository.set { it.copy(dataAgeMin = if (on) 7 else 0) }
@@ -87,6 +97,7 @@ private fun Scenario.demoNote() = when (this) {
     Scenario.ProductionFault -> "Sarcina 5: notificarea „Producție cu 45% sub așteptări” deschide alerta."
     Scenario.GridOutage -> "Sarcina 6: notificarea de pană de curent și modul urgență."
     Scenario.LongOutage -> "Sarcina 6, scenariul B: bateria la 18%, doar esențialele pornite, notificare critică."
+    Scenario.EveningCar -> "Sarcina 8: seara, mașina este la stație și alegi încărcarea pentru mâine."
 }
 
 @Composable
@@ -128,9 +139,7 @@ fun DemoScreen(onBack: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
-                    .selectable(ui.scenario == s, role = Role.RadioButton) {
-                        vm.start(s)?.let { push -> Notifier.post(context, push.id, push.title, push.text, push.open) }
-                    },
+                    .selectable(ui.scenario == s, role = Role.RadioButton) { vm.start(s) },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RadioButton(ui.scenario == s, onClick = null)
@@ -147,20 +156,24 @@ fun DemoScreen(onBack: () -> Unit) {
             "Mașina nu este conectată", "Sarcina 8, E1: „Garaj” păstrează setarea pentru următoarea conectare.",
             !ui.carConnected,
         ) { vm.setCarConnected(!it) }
+        SwitchRow("Telefonul nu are internet", "Sarcinile 1 (E3), 5 și 6: date medii, cereri trimise mai târziu, comenzi eșuate.", !ui.online) { vm.setOnline(!it) }
+        SwitchRow("Sistem nou, sub 3 luni de istoric", "Sarcina 4, E2 și Sarcina 10, E1.", ui.newSystem, vm::setNewSystem)
+
+        SectionTitle("Evenimente")
+        Text("În casa reală, acestea durează ore sau zile. Apasă ca să le vezi acum.", style = MaterialTheme.typography.bodyMedium)
+        DemoEvent.entries.forEach { e -> EventRow(e, ui.blocked[e]) { vm.play(e) } }
     }
 }
 
+/** A blocked event stays visible and says what to do first. */
 @Composable
-private fun SwitchRow(title: String, note: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(checked, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(note, style = MaterialTheme.typography.bodyMedium)
+private fun EventRow(event: DemoEvent, blocked: String?, onPlay: () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text("Sarcina ${event.task}: ${event.title}", style = MaterialTheme.typography.titleSmall)
+            Text(blocked ?: event.note, style = MaterialTheme.typography.bodyMedium)
         }
-        Switch(checked = checked, onCheckedChange = null)
+        FilledTonalButton(onPlay, Modifier.semantics { contentDescription = "Redă: ${event.title}" }, enabled = blocked == null) { Text("Redă") }
     }
 }
 

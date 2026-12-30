@@ -5,13 +5,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,9 +38,10 @@ import ro.solarcasa.data.DemoData
 import ro.solarcasa.data.EnergyMath
 import ro.solarcasa.data.EnergyMath.Orientation
 import ro.solarcasa.data.EnergyMath.Plan
+import ro.solarcasa.data.House
 import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.navigation.Simulations
-import ro.solarcasa.ui.PdfExport
+import ro.solarcasa.ui.ReportExport
 import ro.solarcasa.ui.components.AiCard
 import ro.solarcasa.ui.components.BarChart
 import ro.solarcasa.ui.components.InfoCard
@@ -52,34 +50,54 @@ import ro.solarcasa.ui.components.PrimaryButton
 import ro.solarcasa.ui.components.ScreenScaffold
 import ro.solarcasa.ui.components.SectionTitle
 import ro.solarcasa.ui.components.Series
-import ro.solarcasa.ui.fmt
+import ro.solarcasa.ui.components.SwitchRow
+import ro.solarcasa.ui.components.TermHelp
 import ro.solarcasa.ui.eur
+import ro.solarcasa.ui.fmt
 import ro.solarcasa.ui.grouped
 import ro.solarcasa.ui.kwh
 import ro.solarcasa.ui.lei
 import ro.solarcasa.ui.screenViewModel
+import kotlin.math.roundToInt
 
+private const val BUDGET_STEP_EUR = 500
+private val BUDGET = 2000..8000
+
+/** Sarcina 1: the size of the solar system for a house that is not built yet. */
 class PlanningViewModel(private val repository: HouseRepository) : ViewModel() {
-    data class Form(val orientation: Orientation = Orientation.South, val roofM2: Double = 40.0, val budgetEur: Int = 6000)
+    data class Form(
+        val areaM2: Int = 140,
+        val persons: Int = 4,
+        val heatPump: Boolean = true,
+        val orientation: Orientation = Orientation.South,
+        val roofM2: Double = 40.0,
+        val budgetEur: Int = 6000,
+        val chooseBudget: Boolean = false,
+    )
 
     data class UiState(
         val form: Form,
         val calculating: Boolean,
         val calculated: Boolean,
+        val online: Boolean,
+        val consumption: List<Double>,
         val recommended: Plan,
         val budget: Plan,
         val roofLimited: Boolean,
         val saved: List<String>,
-    )
+    ) {
+        /** The variant that "Salvează și exportă PDF" uses. */
+        val chosen = if (form.chooseBudget) budget else recommended
+    }
 
     private val form = MutableStateFlow(Form())
     private val phase = MutableStateFlow(0) // 0 = not calculated, 1 = calculating, 2 = done
 
-    val uiState = combine(form, phase, repository.house) { f, p, h -> toUi(f, p, h.savedPlans) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), toUi(form.value, 0, emptyList()))
+    val uiState = combine(form, phase, repository.house, ::toUi)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), toUi(form.value, 0, repository.house.value))
 
-    private fun toUi(f: Form, phase: Int, saved: List<String>): UiState {
-        val consumption = DemoData.plannedConsumption
+    private fun toUi(f: Form, phase: Int, h: House): UiState {
+        val consumption = EnergyMath.plannedConsumption(f.persons, f.areaM2, f.heatPump)
         val ideal = EnergyMath.recommendedPanels(consumption, f.orientation, roofM2 = 1000.0)
         val panels = EnergyMath.recommendedPanels(consumption, f.orientation, f.roofM2)
         val budgetPanels = minOf(EnergyMath.panelsForBudget(f.budgetEur), EnergyMath.maxPanels(f.roofM2))
@@ -87,10 +105,12 @@ class PlanningViewModel(private val repository: HouseRepository) : ViewModel() {
             form = f,
             calculating = phase == 1,
             calculated = phase == 2,
+            online = h.online,
+            consumption = consumption,
             recommended = EnergyMath.plan(consumption, panels, f.orientation),
             budget = EnergyMath.plan(consumption, budgetPanels, f.orientation),
             roofLimited = panels < ideal,
-            saved = saved,
+            saved = h.savedPlans,
         )
     }
 
@@ -105,30 +125,37 @@ class PlanningViewModel(private val repository: HouseRepository) : ViewModel() {
     fun save(plan: Plan) {
         val line = "${plan.kwp.fmt()} kWp – ${plan.panels} panouri, ${plan.costEur.eur()}, acoperire ${plan.coveragePercent}%"
         repository.perform("Varianta ${plan.kwp.fmt()} kWp a fost salvată", undo = { it.copy(savedPlans = it.savedPlans - line) }) {
-            it.copy(savedPlans = it.savedPlans + line)
+            it.copy(savedPlans = it.savedPlans - line + line) // the same variant appears only once
         }
     }
 
-    fun pdfLines(plan: Plan, f: Form) = listOf(
-        "Casă nouă, Florești (jud. Cluj): 140 m², 4 persoane, pompă de căldură",
-        "Acoperiș: ${f.orientation.label}, înclinare 35°, suprafață utilă ${f.roofM2.fmt(0)} m²",
-        "Consum anual estimat: ${DemoData.plannedConsumption.sum().kwh()}",
-        "",
-        "Sistem: ${plan.kwp.fmt()} kWp – ${plan.panels} panouri de 450 W, ≈ ${plan.areaM2.fmt(0)} m²",
-        "Producție anuală estimată (PVGIS 5.3): ${plan.annualProduction.kwh()}",
-        "Acoperire estimată (bilanț lunar): ${plan.coveragePercent}%",
-        "Cost estimat: ${costRange(plan)}",
-        "Economie estimată: ${plan.savingsLeiPerYear.lei()} pe an; amortizare ≈ ${plan.paybackYears.fmt()} ani",
-        "",
-        "Producție lunară estimată (kWh):",
-    ) + DemoData.MONTHS.zip(plan.monthlyProduction) { m, v -> "  $m: ${v.toInt().grouped()}" } + listOf(
-        "",
-        "Ipoteze: preț energie ${EnergyMath.PRICE_LEI_PER_KWH.fmt(2)} lei/kWh, curs ${EnergyMath.EUR_RON.fmt(2)} lei/€,",
-        "cost ${EnergyMath.COST_EUR_PER_KWP.toInt()} €/kWp, pierderi de sistem 14%.",
-    )
+    fun pdfLines(ui: UiState): List<String> {
+        val plan = ui.chosen
+        return listOf(
+            "Casă nouă, Florești (jud. Cluj): ${ui.form.houseText()}",
+            "Acoperiș: ${ui.form.orientation.label}, înclinare 35°, suprafață utilă ${ui.form.roofM2.fmt(0)} m²",
+            "Consum anual estimat: ${ui.consumption.sum().roundToInt().kwh()}",
+            "",
+            "Sistem: ${plan.kwp.fmt()} kWp – ${plan.panels} panouri de 450 W, ≈ ${plan.areaM2.fmt(0)} m²",
+            "Producție anuală estimată (PVGIS 5.3): ${plan.annualProduction.kwh()}",
+            "Acoperire estimată (bilanț lunar): ${plan.coveragePercent}%",
+            "Cost estimat: ${costRange(plan)}",
+            "Economie estimată: ${plan.savingsLeiPerYear.lei()} pe an; amortizare ≈ ${plan.paybackYears.fmt()} ani",
+            "",
+            "Luna\tProducție (kWh)\tConsum (kWh)",
+        ) + DemoData.MONTH_NAMES.indices.map { "${DemoData.MONTH_NAMES[it]}\t${plan.monthlyProduction[it].toInt().grouped()}\t${ui.consumption[it].toInt().grouped()}" } +
+            listOf(
+                "",
+                "Ipoteze: preț energie ${EnergyMath.PRICE_LEI_PER_KWH.fmt(2)} lei/kWh, curs ${EnergyMath.EUR_RON.fmt(2)} lei/€, " +
+                    "cost ${EnergyMath.COST_EUR_PER_KWP.toInt()} €/kWp, pierderi de sistem 14%.",
+            )
+    }
 }
 
-fun costRange(p: Plan) = "${(p.costEur * 0.91 / 100).toInt() * 100} – ${(p.costEur * 1.07 / 100).toInt() * 100} €"
+private fun PlanningViewModel.Form.houseText() =
+    "$areaM2 m² · $persons persoane · ${if (heatPump) "încălzire cu pompă de căldură" else "încălzire fără electricitate"}"
+
+private fun costRange(p: Plan) = "${((p.costEur * 0.91 / 100).toInt() * 100).grouped()} – ${((p.costEur * 1.07 / 100).toInt() * 100).eur()}"
 
 @Composable
 fun PlanningScreen(onNavigate: (Any) -> Unit, onBack: (() -> Unit)?) {
@@ -141,19 +168,10 @@ fun PlanningScreen(onNavigate: (Any) -> Unit, onBack: (() -> Unit)?) {
 
     ScreenScaffold("Planificare", onBack = onBack) {
         InfoCard(title = "Profilul casei", icon = R.drawable.ic_house) {
-            Text("Casă nouă în Florești · 140 m² · 4 persoane · încălzire cu pompă de căldură")
+            Text("Casă nouă în Florești · ${f.houseText()}")
             Text("Acoperiș: ${f.orientation.label}, 35° · suprafață utilă ${f.roofM2.fmt(0)} m²")
             TextButton({ editProfile = !editProfile }) { Text(if (editProfile) "Gata" else "Modifică profilul") }
-            if (editProfile) {
-                Text("Orientarea acoperișului", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Orientation.entries.forEach { o -> FilterChip(f.orientation == o, { vm.edit { it.copy(orientation = o) } }, label = { Text(o.label) }) }
-                }
-                Text("Suprafață utilă a acoperișului", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(20.0, 26.0, 40.0).forEach { m -> FilterChip(f.roofM2 == m, { vm.edit { it.copy(roofM2 = m) } }, label = { Text("${m.toInt()} m²") }) }
-                }
-            }
+            if (editProfile) ProfileForm(f, vm::edit)
         }
         FilledTonalButton({ onNavigate(Simulations) }) { Text("Simulări: adaugă un consumator mare") }
 
@@ -163,7 +181,7 @@ fun PlanningScreen(onNavigate: (Any) -> Unit, onBack: (() -> Unit)?) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Text("Asistentul Solar analizează consumul estimat și datele meteo pentru Florești…")
             }
-            ui.saved.forEach { Text("Salvat: $it") }
+            SavedList("Variante salvate", ui.saved)
             return@ScreenScaffold
         }
 
@@ -181,8 +199,14 @@ fun PlanningScreen(onNavigate: (Any) -> Unit, onBack: (() -> Unit)?) {
                 Text("Acoperișul permite maximum ${p.panels} panouri (${p.kwp.fmt(2)} kWp). Îți propunem varianta maximă și o baterie mai mare.")
             }
         }
+        if (!ui.online) {
+            // Sarcina 1, E3
+            InfoCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+                Text("Am folosit date medii pentru Cluj. Rezultatul se va actualiza când revine conexiunea.")
+            }
+        }
         InfoCard(title = "Sistemul recomandat", icon = R.drawable.ic_solar_power) {
-            Text("Consum anual estimat: ${DemoData.plannedConsumption.sum().kwh()}", style = MaterialTheme.typography.bodyLarge)
+            Text("Consum anual estimat: ${ui.consumption.sum().roundToInt().kwh()}", style = MaterialTheme.typography.bodyLarge)
             Text(
                 "${p.kwp.fmt()} kWp – ${p.panels} panouri de 450 W, ≈ ${p.areaM2.fmt(0)} m² de acoperiș. Acoperire estimată: ${p.coveragePercent}% din consum.",
                 style = MaterialTheme.typography.titleMedium,
@@ -190,48 +214,87 @@ fun PlanningScreen(onNavigate: (Any) -> Unit, onBack: (() -> Unit)?) {
             KeyValue("Cost estimat", costRange(p))
             KeyValue("Economie pe an", p.savingsLeiPerYear.lei())
             KeyValue("Amortizare", "≈ ${p.paybackYears.fmt()} ani")
-            MonthlyChart(p)
+            TermHelp("kWp", "Acoperire")
         }
         AiCard(
             "Calculul folosește consumul estimat al casei și producția medie din zonă.",
             title = "De unde vin cifrele",
-            why = "• Pompa de căldură consumă ≈ 45% din total, mai ales iarna.\n" +
+            why = (if (f.heatPump) "• Pompa de căldură consumă ≈ ${heatPumpShare(f)}% din total, mai ales iarna.\n" else "") +
                 "• Producția medie în Florești: 1.199 kWh pe kWp pe an (PVGIS 5.3, Comisia Europeană).\n" +
                 "• Pierderi estimate: 14% (cabluri, invertor, temperatură).\n" +
-                "• Lunile noiembrie – februarie rămân cu deficit; acolo ajută rețeaua sau o baterie.",
+                "• Iarna panourile nu ajung; atunci ajută rețeaua sau o baterie.",
         )
 
         SectionTitle("Buget maxim: ${f.budgetEur.eur()}")
         Slider(
-            f.budgetEur.toFloat(), { v -> vm.edit { it.copy(budgetEur = (v / 500).toInt() * 500) } },
-            valueRange = 2000f..8000f, steps = 11,
+            f.budgetEur.toFloat(),
+            { v -> vm.edit { it.copy(budgetEur = (v / BUDGET_STEP_EUR).roundToInt() * BUDGET_STEP_EUR, chooseBudget = true) } },
+            valueRange = BUDGET.first.toFloat()..BUDGET.last.toFloat(),
+            steps = (BUDGET.last - BUDGET.first) / BUDGET_STEP_EUR - 1,
             modifier = Modifier.semantics { stateDescription = "${f.budgetEur} euro" },
         )
         Text(
             "Cu acest buget: ${ui.budget.kwp.fmt()} kWp – ${ui.budget.panels} panouri, acoperire ${ui.budget.coveragePercent}%.",
             style = MaterialTheme.typography.titleMedium,
         )
-        OutlinedButton({ compare = !compare }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Compară variantele") }
+        OutlinedButton({ compare = !compare }, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(if (compare) "Ascunde comparația" else "Compară variantele") }
         if (compare) CompareTable(p, ui.budget)
 
+        Text("Ce variantă păstrezi?", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(!f.chooseBudget, { vm.edit { it.copy(chooseBudget = false) } }, label = { Text("Recomandată: ${p.kwp.fmt()} kWp") })
+            FilterChip(f.chooseBudget, { vm.edit { it.copy(chooseBudget = true) } }, label = { Text("După buget: ${ui.budget.kwp.fmt()} kWp") })
+        }
+        MonthlyChart(ui.chosen, ui.consumption)
         PrimaryButton("Salvează și exportă PDF", {
-            vm.save(p)
-            PdfExport.share(context, "SolarCasa_plan_${p.panels}_panouri.pdf", "SolarCasa – plan sistem fotovoltaic", vm.pdfLines(p, f))
+            vm.save(ui.chosen)
+            ReportExport.sharePdf(context, "SolarCasa_plan_${ui.chosen.panels}_panouri.pdf", "SolarCasa – plan sistem fotovoltaic", vm.pdfLines(ui))
         })
-        ui.saved.forEach { Text("Salvat: $it", style = MaterialTheme.typography.bodyMedium) }
+        SavedList("Variante salvate", ui.saved)
+    }
+}
+
+private fun heatPumpShare(f: PlanningViewModel.Form): Int {
+    val all = EnergyMath.plannedConsumption(f.persons, f.areaM2, heatPump = true).sum()
+    return (100 * (1 - EnergyMath.plannedConsumption(f.persons, f.areaM2, heatPump = false).sum() / all)).roundToInt()
+}
+
+/** Every value is a choice, so the user cannot type an impossible house (Nielsen #5). */
+@Composable
+private fun ProfileForm(f: PlanningViewModel.Form, onEdit: ((PlanningViewModel.Form) -> PlanningViewModel.Form) -> Unit) {
+    Choice("Suprafața casei", listOf(80, 100, 140, 180, 220), f.areaM2, { "$it m²" }) { v -> onEdit { it.copy(areaM2 = v) } }
+    Choice("Persoane", (1..6).toList(), f.persons, Int::toString) { v -> onEdit { it.copy(persons = v) } }
+    SwitchRow("Pompă de căldură", "Încălzește casa cu electricitate.", f.heatPump) { v -> onEdit { it.copy(heatPump = v) } }
+    Choice("Orientarea acoperișului", Orientation.entries, f.orientation, { it.label }) { v -> onEdit { it.copy(orientation = v) } }
+    Choice("Suprafață utilă a acoperișului", listOf(20.0, 26.0, 40.0, 60.0), f.roofM2, { "${it.toInt()} m²" }) { v -> onEdit { it.copy(roofM2 = v) } }
+}
+
+@Composable
+private fun <T> Choice(title: String, options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    Text(title, style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o -> FilterChip(selected == o, { onSelect(o) }, label = { Text(label(o)) }) }
     }
 }
 
 @Composable
-private fun MonthlyChart(p: Plan) {
-    val deficit = DemoData.plannedConsumption.indices.filter { DemoData.plannedConsumption[it] > p.monthlyProduction[it] }.toSet()
+internal fun SavedList(title: String, lines: List<String>) {
+    if (lines.isEmpty()) return
+    SectionTitle(title)
+    lines.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
+}
+
+@Composable
+private fun MonthlyChart(p: Plan, consumption: List<Double>) {
+    val deficit = consumption.indices.filter { consumption[it] > p.monthlyProduction[it] }.toSet()
     BarChart(
         DemoData.MONTHS.map { it.take(1).uppercase() },
         listOf(
             Series("Producție", p.monthlyProduction, MaterialTheme.colorScheme.secondary),
-            Series("Consum", DemoData.plannedConsumption, MaterialTheme.colorScheme.primary),
+            Series("Consum", consumption, MaterialTheme.colorScheme.primary),
         ),
-        description = "Producția depășește consumul din martie până în octombrie. Lunile cu deficit sunt evidențiate.",
+        description = "Producția și consumul pe luni, pentru ${p.kwp.fmt()} kWp. Luni cu deficit: " +
+            (deficit.joinToString { DemoData.MONTH_NAMES[it] }.ifEmpty { "niciuna" }) + ".",
         highlight = deficit,
     )
     Text("Fundalul roșu marchează lunile cu deficit.", style = MaterialTheme.typography.bodySmall)
@@ -254,95 +317,5 @@ private fun CompareTable(a: Plan, b: Plan) {
                 Text(value(b), Modifier.weight(1f))
             }
         }
-    }
-}
-
-// ---- Sarcina 10: simulations --------------------------------------------------------------------
-
-class SimulationsViewModel(private val repository: HouseRepository) : ViewModel() {
-    val saved = repository.uiState(viewModelScope) { it.savedSimulations }
-
-    fun simulate(item: DemoData.CatalogItem) =
-        EnergyMath.simulate(DemoData.CONSUMPTION_2026, item.shares.map { it * item.annualKwh })
-
-    fun save(item: DemoData.CatalogItem, kw: Double, sim: EnergyMath.Simulation) {
-        val line = "${item.name} ${kw.fmt()} kW: ${sim.consumptionAfter.kwh()}/an, acoperire ${sim.coverageAfter}%"
-        repository.perform("Simularea a fost salvată", undo = { it.copy(savedSimulations = it.savedSimulations - line) }) {
-            it.copy(savedSimulations = it.savedSimulations + line)
-        }
-    }
-}
-
-@Composable
-fun SimulationsScreen(onBack: () -> Unit) {
-    val vm = screenViewModel { SimulationsViewModel(it) }
-    val saved by vm.saved.collectAsStateWithLifecycle()
-    var selected by rememberSaveable { mutableStateOf<String?>(null) }
-    var power by rememberSaveable { mutableStateOf("") }
-    var ran by rememberSaveable { mutableStateOf(false) }
-    var extraKwp by rememberSaveable { mutableStateOf(3) }
-    val item = DemoData.catalog.firstOrNull { it.name == selected }
-
-    ScreenScaffold("Simulări", onBack = onBack) {
-        Text("Ce consumator mare vrei să adaugi?", style = MaterialTheme.typography.titleMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DemoData.catalog.forEach { c ->
-                FilterChip(selected == c.name, { selected = c.name; power = c.defaultKw.fmt(); ran = false }, label = { Text(c.name) })
-            }
-        }
-        if (item == null) {
-            saved.forEach { Text("Salvat: $it") }
-            return@ScreenScaffold
-        }
-        Text(item.note, style = MaterialTheme.typography.bodyMedium)
-        val kw = power.replace(',', '.').toDoubleOrNull()
-        val unusual = kw == null || kw !in item.typicalKw
-        OutlinedTextField(
-            power, { power = it; ran = false }, Modifier.fillMaxWidth(),
-            label = { Text("Putere (kW)") },
-            isError = unusual,
-            supportingText = {
-                // Sarcina 10, E2
-                if (unusual) Text("Valoare neobișnuită pentru o locuință (tipic ${item.typicalKw.start.fmt(0)}–${item.typicalKw.endInclusive.fmt(0)} kW). Verifică.")
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-        )
-        PrimaryButton("Rulează simularea", { ran = true }, enabled = !unusual)
-        if (!ran || kw == null) return@ScreenScaffold
-
-        val sim = vm.simulate(item)
-        Text("Bazat pe istoricul real al casei (2 ani) și pe datele meteo.", style = MaterialTheme.typography.bodySmall)
-        InfoCard(title = "Rezultat", icon = R.drawable.ic_science) {
-            val increase = ((sim.consumptionAfter / sim.consumptionBefore - 1) * 100).toInt()
-            KeyValue("Consum anual", "${sim.consumptionBefore.kwh()} → ${sim.consumptionAfter.kwh()} (+$increase%)")
-            KeyValue("Acoperire solară", "${sim.coverageBefore}% → ${sim.coverageAfter}%")
-            KeyValue("Cost suplimentar din rețea", "≈ ${sim.extraGridLeiPerYear.lei()}/an")
-            if (item == DemoData.catalog.first()) {
-                KeyValue("Economie la gaz", "≈ ${(DemoData.GAS_REPLACED_KWH * EnergyMath.GAS_LEI_PER_KWH).toInt().lei()}/an")
-            }
-            BarChart(
-                DemoData.MONTHS.map { it.take(1).uppercase() },
-                listOf(
-                    Series("Producție", EnergyMath.PVGIS_6KWP_CLUJ, MaterialTheme.colorScheme.secondary),
-                    Series("Consum după", sim.monthlyAfter, MaterialTheme.colorScheme.primary),
-                ),
-                description = "După adăugare, consumul depășește mult producția în lunile de iarnă.",
-                highlight = sim.deficitMonths,
-            )
-            Text("Fundalul roșu marchează lunile cu deficit mare.", style = MaterialTheme.typography.bodySmall)
-        }
-        val coverage = EnergyMath.coverageWithExtension(sim.monthlyAfter, extraKwp.toDouble())
-        val cost = extraKwp * EnergyMath.COST_EUR_PER_KWP
-        AiCard(
-            title = "Ce extindere ar ajuta?",
-            text = "+$extraKwp kWp (${(extraKwp / EnergyMath.PANEL_KW).toInt()} panouri) ridică acoperirea la $coverage%; " +
-                "cost ≈ ${cost.toInt().eur()}.",
-            why = "Panourile noi produc mai ales vara; iarna deficitul rămâne. De aceea acoperirea crește mai puțin decât puterea.",
-        ) {
-            listOf(2, 3, 4).forEach { k -> FilterChip(extraKwp == k, { extraKwp = k }, label = { Text("+$k kWp") }) }
-        }
-        PrimaryButton("Salvează simularea", { vm.save(item, kw, sim) })
-        saved.forEach { Text("Salvat: $it", style = MaterialTheme.typography.bodyMedium) }
     }
 }

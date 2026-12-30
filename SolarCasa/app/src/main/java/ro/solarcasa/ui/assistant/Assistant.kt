@@ -141,7 +141,7 @@ private fun TurnView(turn: AssistantViewModel.Turn, vm: AssistantViewModel, onEd
         is Reply.Draft -> AiCard(
             title = "Am înțeles această regulă",
             text = r.summary,
-            why = "Am recunoscut condiția meteo și acțiunea pentru încălzire. Temperatura implicită este 20 °C, " +
+            why = "Am recunoscut condiția meteo și acțiunea pentru încălzire. Temperatura implicită este 20\u00A0°C, " +
                 "dacă nu spui alta. Nimic nu se salvează fără acordul tău.",
         ) {
             if (!turn.closed) {

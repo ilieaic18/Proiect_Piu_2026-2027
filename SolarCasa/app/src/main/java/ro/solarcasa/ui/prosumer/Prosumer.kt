@@ -42,7 +42,7 @@ import ro.solarcasa.data.EnergyMath.ReportPeriod
 import ro.solarcasa.data.EnergyMath.SupplierReport
 import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.navigation.ProsumerReport
-import ro.solarcasa.ui.PdfExport
+import ro.solarcasa.ui.ReportExport
 import ro.solarcasa.ui.components.BarChart
 import ro.solarcasa.ui.components.InfoCard
 import ro.solarcasa.ui.components.KeyValue
@@ -50,6 +50,7 @@ import ro.solarcasa.ui.components.PrimaryButton
 import ro.solarcasa.ui.components.ScreenScaffold
 import ro.solarcasa.ui.components.Series
 import ro.solarcasa.ui.components.Tag
+import ro.solarcasa.ui.components.TermHelp
 import ro.solarcasa.ui.grouped
 import ro.solarcasa.ui.kwh
 import ro.solarcasa.ui.screenViewModel
@@ -142,6 +143,15 @@ class ProsumerViewModel(private val repository: HouseRepository) : ViewModel() {
             )
     }
 
+    /** The same monthly table for a spreadsheet program. */
+    fun csvRows(): List<List<String>> {
+        val ui = toUi(form.value, null)
+        return listOf(listOf("Luna", "Injectat în rețea (kWh)", "Consumat din rețea (kWh)")) +
+            ui.form.period.months.map { listOf(DemoData.MONTH_NAMES[it], "${DemoData.injected[it]}", "${DemoData.fromGrid[it]}") } +
+            (if (ui.manual) listOf(listOf("Corecție după indexul citit", "${ui.report.difference}", "")) else emptyList()) +
+            listOf(listOf("Total", "${ui.report.injected}", "${ui.report.fromGrid}"))
+    }
+
     fun emailBody(): String {
         val ui = toUi(form.value, null)
         return "Bună ziua,\n\nVă trimit raportul de producție pentru locul de consum ${ui.form.pod.trim()}, " +
@@ -182,6 +192,7 @@ fun ProsumerScreen(onNavigate: (Any) -> Unit, onBack: (() -> Unit)?) {
             KeyValue("Cod loc de consum", DemoData.POD)
             KeyValue("Seria contorului", DemoData.METER_SERIAL)
         }
+        TermHelp("Prosumator", "Regularizare", "POD")
         ui.lastReport?.let { Text("Ultimul raport generat: $it", style = MaterialTheme.typography.bodyMedium) }
         PrimaryButton("Generează raport pentru furnizor", { onNavigate(ProsumerReport) })
     }
@@ -193,7 +204,7 @@ fun ProsumerReportScreen(onBack: () -> Unit) {
     val ui by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val share = { email: Boolean ->
-        PdfExport.share(
+        ReportExport.sharePdf(
             context, vm.fileName(), REPORT_TITLE, vm.pdfLines(),
             emailTo = DemoData.SUPPLIER_EMAIL.takeIf { email }, body = vm.emailBody().takeIf { email },
         )
@@ -205,7 +216,11 @@ fun ProsumerReportScreen(onBack: () -> Unit) {
             0 -> PeriodStep(ui, vm::edit, vm::next)
             1 -> ContractStep(ui, vm::edit, vm::next, vm::back)
             2 -> VerifyStep(ui, vm::edit, vm::generate, vm::back)
-            else -> ReadyStep(ui, { share(true) }, { share(false) }, vm::back)
+            else -> ReadyStep(
+                ui, { share(true) }, { share(false) },
+                { ReportExport.shareCsv(context, vm.fileName().replace(".pdf", ".csv"), REPORT_TITLE, vm.csvRows()) },
+                vm::back,
+            )
         }
     }
 }
@@ -337,7 +352,7 @@ private fun VerifyStep(
 }
 
 @Composable
-private fun ReadyStep(ui: ProsumerViewModel.UiState, onEmail: () -> Unit, onSave: () -> Unit, onChange: () -> Unit) {
+private fun ReadyStep(ui: ProsumerViewModel.UiState, onEmail: () -> Unit, onSave: () -> Unit, onCsv: () -> Unit, onChange: () -> Unit) {
     val r = ui.report
     InfoCard(title = "Raportul este gata", icon = R.drawable.ic_check_circle) {
         KeyValue("Perioada", ui.form.period.dates)
@@ -349,6 +364,7 @@ private fun ReadyStep(ui: ProsumerViewModel.UiState, onEmail: () -> Unit, onSave
     }
     PrimaryButton("Trimite pe e-mail către furnizor", onEmail)
     OutlinedButton(onSave, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Salvează sau partajează PDF") }
+    OutlinedButton(onCsv, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Exportă CSV (pentru Excel)") }
     TextButton(onChange) { Text("Modifică datele") }
 }
 

@@ -10,5 +10,8 @@ class FormatTest {
         assertEquals("6.800\u00A0kWh", 6800.0.kwh())
         assertEquals("1,30", 1.3.fmt(2))
         assertEquals("+64%", 64.signedPercent())
+        assertEquals("−12%", (-12).signedPercent())
+        assertEquals("0%", 0.signedPercent())
+        assertEquals("−1.140\u00A0lei", (-1140).signedLei())
     }
 }

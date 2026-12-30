@@ -6,6 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import ro.solarcasa.ui.SolarCasaApp
 import ro.solarcasa.ui.theme.SolarCasaTheme
 
@@ -13,12 +16,15 @@ class MainActivity : ComponentActivity() {
     /** Screen requested by a notification (deep link), for example "emergency" or "alert:string2". */
     private val openRequest = mutableStateOf<String?>(null)
 
+    private val settings by lazy { (application as SolarCasaApplication).repository.uiState(lifecycleScope) { it.settings } }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         openRequest.value = intent.getStringExtra(EXTRA_OPEN)
         setContent {
-            SolarCasaTheme {
+            val settings by settings.collectAsStateWithLifecycle()
+            SolarCasaTheme(settings) {
                 SolarCasaApp(openRequest = openRequest.value, onOpenHandled = { openRequest.value = null })
             }
         }
@@ -31,7 +37,5 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN = "open"
-        const val OPEN_EMERGENCY = "emergency"
-        const val OPEN_ALERT = "alert:"
     }
 }

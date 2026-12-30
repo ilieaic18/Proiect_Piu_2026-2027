@@ -11,10 +11,10 @@ import ro.solarcasa.data.ProfileId
 import ro.solarcasa.data.RuleDraft
 
 /** Top-level destinations. [wideOnly] tabs appear in the rail on tablets; on phones they are in "Mai mult". */
-enum class Tab(val label: String, @param:DrawableRes val icon: Int, val wideOnly: Boolean = false) {
+enum class Tab(val label: String, @param:DrawableRes val icon: Int, val wideOnly: Boolean = false, val hint: String? = null) {
     Home("Acasă", R.drawable.ic_home),
     Energy("Energie", R.drawable.ic_bolt),
-    Automations("Automatizări", R.drawable.ic_auto_mode),
+    Automations("Automatizări", R.drawable.ic_auto_mode, hint = "Reguli și profiluri"),
     Reports("Rapoarte", R.drawable.ic_bar_chart),
     Planning("Planificare", R.drawable.ic_architecture, wideOnly = true),
     Prosumer("Prosumator", R.drawable.ic_swap_horiz, wideOnly = true),
@@ -35,6 +35,10 @@ data object Simulations
 data object ProsumerReport
 data object History
 data object DemoScenarios
+data object Consumers
+data object HelpCenter
+data object AppSettingsRoute
+data object Essentials
 
 /**
  * One back stack per tab, flattened for NavDisplay (Navigation 3 "Common UI" recipe).

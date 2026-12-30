@@ -128,4 +128,74 @@ class EnergyMathTest {
         assertTrue(!EnergyMath.isValidPod(""))
         assertTrue(EnergyMath.sameSerial("ZMD36210455", "ZMD 36 210 455"))
     }
+
+    @Test
+    fun `energy paths of the diagram add up to the house load`() {
+        Scenario.entries.forEach { scenario ->
+            val f = EnergyMath.flows(DemoData.house(scenario))
+            val p = EnergyMath.paths(f)
+            assertEquals(scenario.name, f.house, p.solarToHouse + p.batteryToHouse + p.gridToHouse, 0.01)
+            if (!DemoData.house(scenario).gridDown) assertEquals(scenario.name, f.solar, p.solarToHouse + p.solarToBattery + p.solarToGrid, 0.01)
+        }
+    }
+
+    @Test
+    fun `a solar program of the washing machine adds to the savings of today (Sarcina 2)`() {
+        assertEquals(2.5, EnergyMath.savedTodayLei(sunny), 0.01)
+        val running = sunny.withAppliance(sunny.appliances.first { it.id == "washer" }.copy(state = RunState.RunningSolar))
+        assertEquals(6.4, EnergyMath.savedTodayLei(running), 0.01)
+    }
+
+    @Test
+    fun `the consumption of the planned house follows persons, area and heating (Sarcina 1)`() {
+        val base = EnergyMath.plannedConsumption().sum()
+        assertEquals(6800.0, base, 1.0)
+        assertTrue(EnergyMath.plannedConsumption(persons = 2).sum() < base)
+        assertTrue(EnergyMath.plannedConsumption(areaM2 = 180).sum() > base)
+        assertEquals(6800 * 0.55, EnergyMath.plannedConsumption(heatPump = false).sum(), 1.0)
+        assertTrue(EnergyMath.plannedConsumption(persons = 1, areaM2 = 80).all { it > 0 })
+    }
+
+    @Test
+    fun `a stronger heat pump costs more (Sarcina 10)`() {
+        val item = DemoData.catalog.first()
+        fun run(kw: Double, price: Double = EnergyMath.PRICE_LEI_PER_KWH) =
+            EnergyMath.simulate(DemoData.CONSUMPTION_2026, item.shares.map { it * item.annualKwh * kw / item.defaultKw }, priceLei = price)
+        assertEquals(9400.0, run(8.0).consumptionAfter, 1.0)
+        assertEquals(11150.0, run(12.0).consumptionAfter, 1.0)
+        assertTrue(run(12.0).extraGridLeiPerYear > run(8.0).extraGridLeiPerYear)
+        assertTrue(run(8.0, price = 1.6).extraGridLeiPerYear > run(8.0).extraGridLeiPerYear)
+    }
+
+    @Test
+    fun `3 more kWp are 7 panels and raise the coverage (Sarcina 10)`() {
+        val after = EnergyMath.simulate(DemoData.CONSUMPTION_2026, DemoData.catalog.first().let { i -> i.shares.map { it * i.annualKwh } })
+        val e = EnergyMath.extension(after.monthlyAfter, 3.0)
+        assertEquals(7, e.panels)
+        assertEquals(3000.0, e.costEur, 0.1)
+        assertTrue(e.coveragePercent > after.coverageAfter)
+        assertTrue(EnergyMath.extension(after.monthlyAfter, 3.0, priceLei = 1.6).paybackYears < e.paybackYears)
+    }
+
+    @Test
+    fun `the consumers of November add up to the consumption of the month (Sarcina 12)`() {
+        assertEquals(DemoData.CONSUMPTION_2026[10], DemoData.consumers.sumOf { it.kwh }.toDouble(), 0.01)
+        assertEquals(listOf("boiler"), DemoData.consumers.filter { it.unusual }.map { it.id })
+        DemoData.consumers.forEach { assertEquals(it.name, it.kwh / 30.0, DemoData.hourly(it).sum(), 0.01) }
+    }
+
+    @Test
+    fun `the weeks of a month add up to the energy bought from the grid (Sarcina 4)`() {
+        assertEquals(DemoData.fromGrid[10].toDouble(), DemoData.weeksNov2026.sum(), 0.01)
+        assertEquals(DemoData.fromGrid[9].toDouble(), DemoData.weeksOct2026.sum(), 0.01)
+        assertEquals(DemoData.injected[10], DemoData.SOLD_NOV_2026)
+    }
+
+    @Test
+    fun `no diagnosis is certain without a clear cause (Sarcina 5)`() {
+        val unknown = SolarAssistant.diagnosis(DemoData.unknownAlert.id)
+        assertEquals(3, unknown.causes.size)
+        assertTrue(unknown.confidence < 50)
+        assertTrue(SolarAssistant.diagnosis(DemoData.stringAlert.id).confidence >= 50)
+    }
 }

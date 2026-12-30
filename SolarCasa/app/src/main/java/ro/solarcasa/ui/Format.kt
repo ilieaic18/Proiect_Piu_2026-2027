@@ -2,6 +2,7 @@ package ro.solarcasa.ui
 
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
 
 private val ro: Locale = Locale.forLanguageTag("ro-RO")
 
@@ -21,4 +22,9 @@ fun Number.lei(): String = "${grouped()}${NBSP}lei"
 
 fun Number.eur(): String = "${grouped()}${NBSP}€"
 
-fun Int.signedPercent(): String = if (this > 0) "+$this%" else "$this%"
+/** "+64%" or "−12%", with a real minus sign. */
+fun Int.signedPercent(): String = "${sign()}${abs(this)}%"
+
+fun Int.signedLei(): String = sign() + abs(this).lei()
+
+private fun Int.sign() = if (this > 0) "+" else if (this < 0) "−" else ""
