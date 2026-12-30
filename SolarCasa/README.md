@@ -29,7 +29,7 @@ iar valorile în kW și kWh vin după ea.
 ```bash
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk (R8, semnat cu cheia de debug)
-./gradlew testDebugUnitTest    # 41 de teste unitare
+./gradlew testDebugUnitTest    # 42 de teste unitare
 ./gradlew lintDebug
 ```
 

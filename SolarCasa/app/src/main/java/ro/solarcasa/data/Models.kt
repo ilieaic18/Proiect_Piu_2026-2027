@@ -135,7 +135,7 @@ data class AppSettings(
 )
 
 /** A question or a fact that stays on "Acasă" until the user answers. */
-enum class Notice { ArrivedHome, RainMissing, LowSurplus }
+enum class Notice { ArrivedHome, RainMissing, LowSurplus, SupplyOff }
 
 data class ActionRecord(
     val id: Long,

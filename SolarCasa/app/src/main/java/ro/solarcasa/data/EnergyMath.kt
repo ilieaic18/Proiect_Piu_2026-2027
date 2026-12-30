@@ -49,9 +49,13 @@ object EnergyMath {
         ProfileId.Eco -> 0.85
     }
 
-    fun houseLoad(h: House): Double =
-        if (h.gridDown) h.circuits.filter { it.on }.sumOf { it.kw }
-        else h.baseLoadKw * profileFactor(h.profile) + h.appliances.filter { it.state == RunState.RunningSolar || it.state == RunState.RunningGrid }.sumOf { it.kw }
+    fun houseLoad(h: House): Double {
+        val circuits = h.circuits.filter { it.on }.sumOf { it.kw }
+        if (h.gridDown) return circuits
+        // After an outage, some circuits can stay off until the user turns them on.
+        val base = if (h.circuits.any { !it.on }) circuits else h.baseLoadKw * profileFactor(h.profile)
+        return base + h.appliances.filter { it.state == RunState.RunningSolar || it.state == RunState.RunningGrid }.sumOf { it.kw }
+    }
 
     /** Splits the power between battery and grid. Positive battery = charging, positive grid = export. */
     fun flows(h: House): Flows {

@@ -53,7 +53,10 @@ import ro.solarcasa.data.Circuit
 import ro.solarcasa.data.EnergyMath
 import ro.solarcasa.data.House
 import ro.solarcasa.data.HouseRepository
+import ro.solarcasa.data.Notice
 import ro.solarcasa.data.SolarAssistant
+import ro.solarcasa.data.withNormalSupply
+import ro.solarcasa.data.withSupplyLater
 import ro.solarcasa.ui.components.SlideToConfirm
 import ro.solarcasa.ui.kw
 import ro.solarcasa.ui.screenViewModel
@@ -126,24 +129,19 @@ class EmergencyViewModel(private val repository: HouseRepository) : ViewModel() 
         repository.perform(
             "$APPLIED ${after.count { it.on }} consumatori activi.",
             message = null, // this screen shows the result; the snackbar belongs to the normal screens
-            undo = { it.copy(circuits = h.circuits, emergencyApplied = false) },
+            undo = { it.copy(circuits = h.circuits, emergencyApplied = false, notices = it.notices - Notice.SupplyOff) },
         ) { it.copy(circuits = after, emergencyApplied = true, commandFailed = false, reserveReached = false) }
         selection.value = emptyMap()
     }
 
     /** Returns to the circuits from before the last "Aplică". */
     fun undo() = repository.house.value.history.firstOrNull()?.let { repository.undo(it.id) }
-    fun later() = repository.set { it.copy(gridReturned = false) }
+    fun later() = repository.set { it.withSupplyLater() }
 
     fun edit() = repository.set { it.copy(emergencyApplied = false) }
     fun minimize() = repository.set { it.copy(emergencyMinimized = true) }
 
-    fun gridBack() = repository.perform("Rețeaua a revenit. Alimentarea normală este restabilită.") { h ->
-        h.copy(
-            gridDown = false, gridReturned = false, awayFromHome = false, reserveReached = false, commandFailed = false,
-            baseLoadKw = 2.1, circuits = h.circuits.map { it.copy(on = true) }, emergencyApplied = false,
-        )
-    }
+    fun gridBack() = repository.perform("Rețeaua a revenit. Alimentarea normală este restabilită.") { it.withNormalSupply() }
 }
 
 private const val APPLIED = "Mod urgență aplicat."

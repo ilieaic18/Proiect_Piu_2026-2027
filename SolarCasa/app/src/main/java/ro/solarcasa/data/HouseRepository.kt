@@ -128,6 +128,17 @@ fun House.withAppliance(a: Appliance) = copy(appliances = appliances.map { if (i
 
 fun House.withAlert(a: Alert) = copy(alerts = alerts.map { if (it.id == a.id) a else it })
 
+/** The grid works again and all the consumers are on. */
+fun House.withNormalSupply() = copy(
+    gridDown = false, gridReturned = false, awayFromHome = false, reserveReached = false, commandFailed = false, emergencyApplied = false,
+    baseLoadKw = 2.1, circuits = circuits.map { it.copy(on = true) }, notices = notices - Notice.SupplyOff,
+)
+
+/** The grid works again, but the user keeps the consumers off for now. "Acasă" keeps the question. */
+fun House.withSupplyLater() = withNormalSupply().let {
+    if (circuits.all { c -> c.on }) it else it.copy(circuits = circuits, notices = it.notices + Notice.SupplyOff)
+}
+
 /** The family chooses the essential consumers before an outage (Etapa 5, sarcina 6: "configurată anterior"). */
 fun House.withEssentials(ids: Set<String>) = copy(
     circuits = circuits.map { it.copy(essential = it.id in ids, on = if (scenario == Scenario.LongOutage) it.id in ids else it.on) },

@@ -121,4 +121,24 @@ class DemoEventsTest {
         val weather = rules.house.value.rules.lastOrNull { it.enabled && it.condition.startsWith("Prognoza") }
         if (weather != null) assertTrue(weather.note.orEmpty().startsWith("Azi nu s-a aplicat"))
     }
+
+    @Test
+    fun `after Mai târziu the grid works and the question stays on Acasă (Sarcina 6)`() {
+        val repo = repo(Scenario.GridOutage)
+        repo.set { h -> h.copy(circuits = h.circuits.map { it.copy(on = it.essential) }, emergencyApplied = true) }
+        repo.play(DemoEvent.GridReturns)
+        repo.set { it.withSupplyLater() }
+
+        val later = repo.house.value
+        assertFalse(later.gridDown)
+        assertTrue(Notice.SupplyOff in later.notices)
+        assertEquals(0.38, EnergyMath.houseLoad(later), 0.001) // only the essential circuits use energy
+
+        val normal = later.withNormalSupply()
+        assertTrue(normal.circuits.all { it.on })
+        assertFalse(Notice.SupplyOff in normal.notices)
+
+        // Nothing was off, so there is no question.
+        assertTrue(DemoData.house(Scenario.GridOutage).withSupplyLater().notices.isEmpty())
+    }
 }

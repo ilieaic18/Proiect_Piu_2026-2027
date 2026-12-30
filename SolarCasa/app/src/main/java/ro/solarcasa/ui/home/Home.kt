@@ -46,6 +46,7 @@ import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.data.ProfileId
 import ro.solarcasa.data.RunState
 import ro.solarcasa.data.SolarAssistant
+import ro.solarcasa.data.withNormalSupply
 import ro.solarcasa.navigation.Appliances
 import ro.solarcasa.navigation.BatterySettings
 import ro.solarcasa.navigation.ProfileDetail
@@ -105,6 +106,7 @@ class HomeViewModel(private val repository: HouseRepository) : ViewModel() {
         repository.set { it.copy(notices = it.notices - notice) }
         when (notice) {
             Notice.ArrivedHome -> if (yes) stopVacation()
+            Notice.SupplyOff -> if (yes) repository.perform("Alimentarea normală este restabilită.") { it.withNormalSupply() }
             Notice.LowSurplus -> if (yes) {
                 val old = repository.house.value.car.mode
                 repository.perform("Mașina folosește modul Inteligent (AI)", undo = { it.copy(car = it.car.copy(mode = old)) }) {
@@ -281,17 +283,19 @@ private fun NoticeCard(notice: Notice, onAnswer: (Boolean) -> Unit) {
         Notice.ArrivedHome -> Triple("Ai ajuns acasă?", "Telefonul tău este în casă, dar profilul Vacanță este activ. Revin la profilul Normal?", "Da, profil Normal")
         Notice.RainMissing -> Triple("Ploaia nu a venit", "Pierderea a ajuns la 9 lei. Programezi curățarea panourilor (≈ 250 lei)?", "Programează")
         Notice.LowSurplus -> Triple("Surplus insuficient azi", "Mașina s-a încărcat doar 4 kWh. Pentru zilele următoare îți propunem modul Inteligent (AI).", "Folosește Inteligent (AI)")
+        Notice.SupplyOff -> Triple("Rețeaua a revenit", "Consumatorii opriți în modul urgență sunt încă opriți. Restabilesc alimentarea normală?", "Restabilește")
     }
     val no = when (notice) {
         Notice.ArrivedHome -> "Nu încă"
         Notice.RainMissing -> "Mai aștept"
         Notice.LowSurplus -> "Păstrez modul"
+        Notice.SupplyOff -> null // the question stays until the consumers are on again
     }
     InfoCard(title = title, icon = R.drawable.ic_info, container = MaterialTheme.colorScheme.secondaryContainer) {
         Text(text, style = MaterialTheme.typography.bodyLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button({ onAnswer(true) }) { Text(yes) }
-            OutlinedButton({ onAnswer(false) }) { Text(no) }
+            if (no != null) OutlinedButton({ onAnswer(false) }) { Text(no) }
         }
     }
 }
