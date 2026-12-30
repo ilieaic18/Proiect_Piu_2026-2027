@@ -19,9 +19,9 @@ android {
 
     buildTypes {
         release {
+            // Whole app, not only the libraries: a partial packageScope made the APK crash at start.
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
             }
             // Demo build: signed with the debug key so the APK installs directly.
             signingConfig = signingConfigs.getByName("debug")

@@ -30,10 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -182,17 +178,7 @@ fun SolarCasaApp(openRequest: String?, onOpenHandled: () -> Unit) {
                 }
             },
         ) {
-            // The full label of the assistant button hides while the user scrolls down, so it does not cover the content.
-            var scrolledDown by remember(navigator.backStack.lastOrNull()) { mutableStateOf(false) }
-            val scrollWatcher = remember(navigator.backStack.lastOrNull()) {
-                object : NestedScrollConnection {
-                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                        if (consumed.y != 0f) scrolledDown = consumed.y < 0
-                        return Offset.Zero
-                    }
-                }
-            }
-            Box(Modifier.fillMaxSize().nestedScroll(scrollWatcher)) {
+            Box(Modifier.fillMaxSize()) {
                 NavDisplay(
                     backStack = navigator.backStack,
                     onBack = { navigator.back() },
@@ -202,11 +188,11 @@ fun SolarCasaApp(openRequest: String?, onOpenHandled: () -> Unit) {
                     ),
                     entryProvider = { key -> NavEntry(key) { Destination(it, navigator, wide) } },
                 )
-                // Full label on "Acasă"; on the other screens only the icon, so it does not cover the buttons (Etapa 8).
+                // Label only on tablets: on a phone it covers "Ignoră" and "De ce?" on "Acasă" (Etapa 8).
                 // The demo screen is only for the presenter; there the button would cover the "Redă" buttons.
                 if (navigator.backStack.lastOrNull() != DemoScenarios) ExtendedFloatingActionButton(
                     onClick = { assistantOpen = true },
-                    expanded = navigator.backStack.lastOrNull() == Tab.Home && !scrolledDown,
+                    expanded = wide,
                     icon = { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Întreabă asistentul") },
                     text = { Text("Întreabă asistentul") },
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),

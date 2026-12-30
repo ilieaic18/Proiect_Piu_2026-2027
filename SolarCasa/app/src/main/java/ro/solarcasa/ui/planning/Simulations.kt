@@ -40,6 +40,7 @@ import ro.solarcasa.ui.components.Series
 import ro.solarcasa.ui.components.Tag
 import ro.solarcasa.ui.eur
 import ro.solarcasa.ui.fmt
+import ro.solarcasa.ui.grouped
 import ro.solarcasa.ui.kwh
 import ro.solarcasa.ui.lei
 import ro.solarcasa.ui.screenViewModel
@@ -121,7 +122,7 @@ fun SimulationsScreen(onBack: () -> Unit) {
         }
         InfoCard(title = "Rezultat", icon = R.drawable.ic_science) {
             val increase = ((sim.consumptionAfter / sim.consumptionBefore - 1) * 100).roundToInt()
-            KeyValue("Consum anual", "${sim.consumptionBefore.kwh()} → ${sim.consumptionAfter.kwh()} (+$increase%)")
+            KeyValue("Consum anual", "${sim.consumptionBefore.grouped()} → ${sim.consumptionAfter.kwh()} (+$increase%)")
             KeyValue("Acoperire solară", "${sim.coverageBefore}% → ${sim.coverageAfter}%")
             KeyValue("Cost suplimentar din rețea", "≈ ${sim.extraGridLeiPerYear.lei()}/an")
             if (item == DemoData.catalog.first()) {
