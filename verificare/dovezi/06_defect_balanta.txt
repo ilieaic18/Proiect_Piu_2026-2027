@@ -1,0 +1,26 @@
+Defect observat in aplicatie: titlu gresit al balantei noaptea (ecran 06_capturi/09d_sarcina09_eroare_intoarcere.png)
+
+29:    private const val EVEN_THRESHOLD_KW = 0.3
+71:            abs(surplus) <= EVEN_THRESHOLD_KW -> Balance.Even
+    /** Splits the power between battery and grid. Positive battery = charging, positive grid = export. */
+    fun flows(h: House): Flows {
+        val house = houseLoad(h)
+        val surplus = h.solarKw - house
+        val battery = if (surplus >= 0) {
+            min(surplus, if (h.batteryPercent < 100) MAX_CHARGE_KW else 0.0)
+        } else {
+            -min(-surplus, if (h.batteryPercent > h.reservePercent) MAX_DISCHARGE_KW else 0.0)
+        }
+        val grid = if (h.gridDown) 0.0 else surplus - battery
+        val balance = when {
+            abs(surplus) <= EVEN_THRESHOLD_KW -> Balance.Even
+            surplus > 0 -> Balance.Surplus
+            else -> Balance.Deficit
+        }
+        return Flows(h.solarKw, house, battery, grid, balance)
+    val (icon, headline) = when (f.balance) {
+        Balance.Surplus -> R.drawable.ic_trending_up to "Produci mai mult decât consumi"
+        Balance.Even -> R.drawable.ic_check_circle to "Producția acoperă consumul"
+        Balance.Deficit -> R.drawable.ic_trending_down to "Consumi mai mult decât produci"
+    }
+                f.balance == Balance.Even -> Triple("Producția acoperă consumul", R.drawable.widget_even, "=")

@@ -1,0 +1,26 @@
+== APK compilat din clona HEAD
+size=1942885 bytes
+sha256=e5caf749f3e912e2171bf313f34da251dc7fe51e9a9b4d3b07d05e9ce8c7a4c5
+package: name='ro.solarcasa' versionCode='2' versionName='2.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+minSdkVersion:'26'
+targetSdkVersion:'37'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='ro.solarcasa.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'SolarCasa'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate DN: C=US, O=Android, CN=Android Debug
+Signer #1 certificate SHA-256 digest: d286a4579faa5e0b3899a1be42eddf3b36b9f2ad0042f90166030ffbdbc6ea00
+== APK din Echipa_6_app.zip (SolarCasa-2.0.apk)
+size=1942885 bytes
+sha256=7697a1726a8958bcd05a2cf780daae147ee8655940700e96487bc07eb0b468ee
+package: name='ro.solarcasa' versionCode='2' versionName='2.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+minSdkVersion:'26'
+targetSdkVersion:'37'
+uses-permission: name='android.permission.POST_NOTIFICATIONS'
+uses-permission: name='ro.solarcasa.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'SolarCasa'
+Verifies
+Verified using v2 scheme (APK Signature Scheme v2): true
+Signer #1 certificate DN: C=US, O=Android, CN=Android Debug
+Signer #1 certificate SHA-256 digest: d286a4579faa5e0b3899a1be42eddf3b36b9f2ad0042f90166030ffbdbc6ea00

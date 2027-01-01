@@ -1,0 +1,7 @@
+$ git clone <SolarCasa local> && ANDROID_HOME=~/Android/Sdk ./gradlew testDebugUnitTest lintDebug assembleRelease --console=plain
+commit: 105389f Urgență: după „Mai târziu”, Acasă păstrează întrebarea despre restabilire
+BUILD SUCCESSFUL in 1m 25s
+84 actionable tasks: 84 executed
+EXIT=0
+taskuri FROM-CACHE: 0
+openjdk version "25.0.5.1" 2026-11-17

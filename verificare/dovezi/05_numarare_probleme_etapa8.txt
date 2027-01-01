@@ -1,0 +1,20 @@
+probleme definite: 67 | gasite in text aplatizat: 67 | lipsa din tabel: []
+grup 1 17 numerotare continua: True
+grup 2 20 numerotare continua: True
+grup 3 15 numerotare continua: True
+grup 4 15 numerotare continua: True
+gravitate: {1: 15, 2: 36, 3: 14, 4: 2}
+euristica x grup (total, grav 3-4):
+1 [2, 2, 2, 2] 8 5
+2 [2, 2, 2, 1] 7 0
+3 [1, 2, 1, 1] 5 3
+4 [2, 2, 2, 1] 7 0
+5 [2, 1, 1, 1] 5 3
+6 [1, 2, 1, 2] 6 0
+7 [2, 2, 2, 2] 8 0
+8 [1, 2, 1, 2] 6 1
+9 [3, 3, 2, 2] 10 3
+10 [1, 2, 1, 1] 5 1
+grav>=3: ['1.1', '1.2', '1.13', '1.17', '2.1', '2.5', '2.9', '2.16', '2.17', '2.18', '3.1', '3.5', '3.8', '4.1', '4.4', '4.6']
+grav 1: ['1.6', '1.7', '2.3', '2.4', '2.8', '2.10', '2.14', '3.4', '3.7', '3.11', '3.12', '4.8', '4.10', '4.11', '4.12']
+cu solutie: 67 fara solutie: []

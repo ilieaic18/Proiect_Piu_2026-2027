@@ -1,0 +1,167 @@
+Esantion de probleme din raportul Etapei 8, verificate in cod (clona HEAD 105389f).
+
+### 1.1 — Economisit azi nu mai este fix
+Verdict: confirmat (cod + ecran 02_sarcina02_pornit: 2,50 -> 6,40 lei)
+-- app/src/main/java/ro/solarcasa/data/EnergyMath.kt:96-97
+    fun savedTodayLei(h: House): Double =
+        h.savedTodayLei + h.appliances.filter { it.state == RunState.RunningSolar }.sumOf { it.cycleKwh } * PRICE_LEI_PER_KWH
+-- app/src/main/java/ro/solarcasa/ui/home/Home.kt:266-266
+        Text("Economisit azi: ${EnergyMath.savedTodayLei(ui.house).fmt(2)} lei", style = MaterialTheme.typography.titleMedium)
+
+### 1.2 — Notificari la programare si la pornire
+Verdict: confirmat (cod + notificari in emulator); terminarea: numai in cod
+-- app/src/main/java/ro/solarcasa/ui/home/Home.kt:132-132
+            Push(21, "${a.name} este programată", "Pornește la primul surplus (estimat 12:30 – 14:30), cel târziu la 15:00.", OPEN_APPLIANCES, cancelAppliance = a.id),
+
+### 1.9 — Hasura numai pe luna cu date lipsa
+Verdict: confirmat (cod + ecran 04b)
+-- app/src/main/java/ro/solarcasa/ui/reports/Reports.kt:123-127
+        hatched = if (compare == Compare.Custom) emptySet() else setOf(0),
+    )
+    // Sarcina 4, E1: missing inverter data is marked, not hidden.
+    if (compare != Compare.Custom) {
+        Text("Hașurat: date incomplete pentru 3 – 5 noiembrie; valorile pot fi cu până la 6% mai mari.", style = MaterialTheme.typography.bodySmall)
+
+### 1.13 — Butonul asistentului fara text pe telefon
+Verdict: confirmat (cod + ecrane)
+-- app/src/main/java/ro/solarcasa/ui/SolarCasaApp.kt:191-199
+                // Label only on tablets: on a phone it covers "Ignoră" and "De ce?" on "Acasă" (Etapa 8).
+                // The demo screen is only for the presenter; there the button would cover the "Redă" buttons.
+                if (navigator.backStack.lastOrNull() != DemoScenarios) ExtendedFloatingActionButton(
+                    onClick = { assistantOpen = true },
+                    expanded = wide,
+                    icon = { Icon(painterResource(R.drawable.ic_auto_awesome), contentDescription = "Întreabă asistentul") },
+                    text = { Text("Întreabă asistentul") },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                )
+
+### 2.1 — Rezultatul fixat jos in modul urgenta
+Verdict: confirmat (cod + ecran 06b)
+-- app/src/main/java/ro/solarcasa/ui/emergency/Emergency.kt:192-192
+                        if (ui.changed) "După aplicare: ${ui.selectionHours} (acum ${ui.currentHours})" else "Selecția nu este schimbată: ${ui.currentHours}",
+
+### 2.5 — Anuleaza dupa aplicare
+Verdict: confirmat (cod + ecran 06c)
+-- app/src/main/java/ro/solarcasa/ui/emergency/Emergency.kt:339-339
+    if (ui.canUndo) TextButton({ vm.undo() }, Modifier.heightIn(min = 48.dp)) { Text("Anulează: repornește ce era pornit înainte") }
+
+### 2.9 — Graficul de 6 saptamani incepe la 80%
+Verdict: confirmat in cod
+-- app/src/main/java/ro/solarcasa/ui/alerts/Alerts.kt:246-254
+/** The axis starts at 80%, so a slow decrease is visible; the text says it. */
+@Composable
+private fun WeeklyChart(values: List<Double>, description: String) {
+    LineChart(
+        List(6) { "S${it + 1}" }, listOf(Series("Producție față de normal (%)", values, MaterialTheme.colorScheme.secondary)),
+        description = description, from = 80.0, everyLabel = true,
+    )
+    Text(
+        "Ultimele 6 săptămâni: ${values.joinToString(" · ") { "${it.toInt()}%" }}. Graficul începe de la 80%.",
+
+### 2.16 — Comanda neaplicata fara conexiune
+Verdict: confirmat in cod (nu a fost rulat)
+-- app/src/main/java/ro/solarcasa/ui/emergency/Emergency.kt:125-125
+        if (h.awayFromHome && !h.online) return repository.set { it.copy(commandFailed = true) }
+-- app/src/main/java/ro/solarcasa/ui/emergency/Emergency.kt:260-260
+            "Comanda NU a fost aplicată – nu există conexiune cu casa. Consumatorii sunt ca înainte.",
+
+### 2.18 — Dupa Mai tarziu intrebarea ramane pe Acasa
+Verdict: confirmat (cod + ecrane 06e si 06g)
+-- app/src/main/java/ro/solarcasa/data/HouseRepository.kt:132-140
+fun House.withNormalSupply() = copy(
+    gridDown = false, gridReturned = false, awayFromHome = false, reserveReached = false, commandFailed = false, emergencyApplied = false,
+    baseLoadKw = 2.1, circuits = circuits.map { it.copy(on = true) }, notices = notices - Notice.SupplyOff,
+)
+
+/** The grid works again, but the user keeps the consumers off for now. "Acasă" keeps the question. */
+fun House.withSupplyLater() = withNormalSupply().let {
+    if (circuits.all { c -> c.on }) it else it.copy(circuits = circuits, notices = it.notices + Notice.SupplyOff)
+}
+-- app/src/main/java/ro/solarcasa/ui/home/Home.kt:286-286
+        Notice.SupplyOff -> Triple("Rețeaua a revenit", "Consumatorii opriți în modul urgență sunt încă opriți. Restabilesc alimentarea normală?", "Restabilește")
+
+### 3.5 — Regula se poate sterge si modifica
+Verdict: confirmat (cod + ecran 03c pentru Sterge)
+-- app/src/main/java/ro/solarcasa/ui/automations/Automations.kt:140-141
+                        rule.draft?.let { d -> OutlinedButton({ onNavigate(RuleBuilder(d.copy(name = rule.name, ruleId = rule.id))) }) { Text("Modifică") } }
+                        TextButton({ vm.delete(rule) }) { Text("Șterge") }
+
+### 3.8 — Aparatele in functiune la activarea profilului
+Verdict: confirmat in cod
+-- app/src/main/java/ro/solarcasa/ui/automations/Automations.kt:200-201
+            InfoCard(title = "Aparate în funcțiune", icon = R.drawable.ic_warning, container = MaterialTheme.colorScheme.secondaryContainer) {
+                Text("${running.joinToString { it.name }}: programul se termină normal, apoi priza se oprește.")
+
+### 3.1 — Previzualizarea urmeaza conditia aleasa
+Verdict: confirmat in cod; ecran numai pentru conditia meteo
+-- app/src/main/java/ro/solarcasa/ui/automations/RuleBuilder.kt:178-186
+            // Preview before saving, shown automatically (Etapa 6, sarcina 3, problema 2).
+            InfoCard(title = "Previzualizare: următoarele 3 zile", icon = R.drawable.ic_calendar_month) {
+                conditions.firstOrNull { it.text == d.condition }?.days?.forEachIndexed { i, (state, applies) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(if (applies) R.drawable.ic_check_circle else R.drawable.ic_remove), contentDescription = null, Modifier.size(20.dp))
+                        Text("${previewDays[i]} – $state: regula ${if (applies) "se aplică" else "nu se aplică"}", Modifier.padding(start = 8.dp))
+                    }
+                }
+                Text(effect(d), style = MaterialTheme.typography.titleSmall)
+
+### 4.1 — Simularea depinde de putere
+Verdict: confirmat in cod (+ test EnergyMathTest.kt:163); ecranul a fost rulat numai pentru 8 kW
+-- app/src/main/java/ro/solarcasa/ui/planning/Simulations.kt:58-59
+    fun simulate(item: DemoData.CatalogItem, kw: Double, priceLei: Double) =
+        EnergyMath.simulate(DemoData.CONSUMPTION_2026, item.shares.map { it * item.annualKwh * kw / item.defaultKw }, priceLei = priceLei)
+
+### 4.2 — 7 panouri pentru +3 kWp
+Verdict: confirmat in cod
+-- app/src/main/java/ro/solarcasa/data/EnergyMath.kt:220-220
+            panels = ceil(extraKwp / PANEL_KW - 0.05).toInt(),
+
+### 4.4 — Alegerea variantei pastrate
+Verdict: confirmat (cod + ecran 01_sarcina01)
+-- app/src/main/java/ro/solarcasa/ui/planning/Planning.kt:243-243
+        Text("Ce variantă păstrezi?", style = MaterialTheme.typography.titleSmall)
+
+### 4.6 — Profil cu suprafata, persoane, incalzire
+Verdict: confirmat (cod + emulator)
+-- app/src/main/java/ro/solarcasa/ui/planning/Planning.kt:100-100
+        val consumption = EnergyMath.plannedConsumption(f.persons, f.areaM2, f.heatPump)
+
+### 4.5 — Toate PDF-urile au antet, tabel si grafic lunar
+Verdict: NECONFIRMAT: numai raportul lunar are grafic. PDF-ul planului si raportul furnizorului nu trimit parametrul chart.
+-- app/src/main/java/ro/solarcasa/ui/ReportExport.kt:55-58
+        if (chart != null) {
+            space(CHART + 50)
+            drawChart(page.canvas, chart, y + 10, text)
+        }
+-- app/src/main/java/ro/solarcasa/ui/planning/Planning.kt:249-252
+        PrimaryButton("Salvează și exportă PDF", {
+            vm.save(ui.chosen)
+            ReportExport.sharePdf(context, "SolarCasa_plan_${ui.chosen.panels}_panouri.pdf", "SolarCasa – plan sistem fotovoltaic", vm.pdfLines(ui))
+        })
+-- app/src/main/java/ro/solarcasa/ui/prosumer/Prosumer.kt:207-210
+        ReportExport.sharePdf(
+            context, vm.fileName(), REPORT_TITLE, vm.pdfLines(),
+            emailTo = DemoData.SUPPLIER_EMAIL.takeIf { email }, body = vm.emailBody().takeIf { email },
+        )
+-- app/src/main/java/ro/solarcasa/ui/reports/Reports.kt:151-151
+            chart = PdfChart(labels, otherName to first, NOW to second),
+
+### Cautare: toate apelurile cu grafic
+app/src/main/java/ro/solarcasa/ui/reports/Reports.kt:151:            chart = PdfChart(labels, otherName to first, NOW to second),
+
+### Exemplu din sectiunea 4.5 a raportului: 'Nu urca pe acoperis' apare numai in variantele de eroare, nu in alerta principala a Sarcinii 5
+app/src/main/java/ro/solarcasa/ui/alerts/Alerts.kt:214:                val steps = if (alert.rain == RainPhase.NotRecovered) listOf("Cere o verificare de la service.", "Nu urca pe acoperiș.") else dia
+app/src/main/java/ro/solarcasa/data/SolarAssistant.kt:166:            listOf("Așteaptă topirea zăpezii (prognoză: +3\u00A0°C mâine la prânz).", "Nu urca pe acoperiș. Zăpada nu strică panourile."),
+
+Completare 4.6: campurile profilului casei
+-- ui/planning/Planning.kt:66-75
+/** Sarcina 1: the size of the solar system for a house that is not built yet. */
+class PlanningViewModel(private val repository: HouseRepository) : ViewModel() {
+    data class Form(
+        val areaM2: Int = 140,
+        val persons: Int = 4,
+        val heatPump: Boolean = true,
+        val orientation: Orientation = Orientation.South,
+        val roofM2: Double = 40.0,
+        val budgetEur: Int = 6000,
+        val chooseBudget: Boolean = false,
