@@ -81,6 +81,9 @@ class EnergyMathTest {
         assertEquals(9.0, plan.gridKwhForMinimum, 0.01)
         assertEquals(11.7, plan.gridCostLei, 0.01)
         assertEquals(72, plan.finalPercent)
+        // "Inteligent (AI)" takes the minimum from the grid, so its plan is not the solar-only plan.
+        assertTrue(SolarAssistant.carPlanText(Car(mode = ChargeMode.SolarOnly)).contains("72%"))
+        assertTrue(SolarAssistant.carPlanText(Car(mode = ChargeMode.Smart)).let { "50% (≈ 12 lei din rețea)" in it && "87%" in it })
     }
 
     @Test

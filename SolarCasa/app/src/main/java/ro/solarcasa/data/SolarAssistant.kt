@@ -56,12 +56,39 @@ object SolarAssistant {
     fun firstFit(appliances: List<Appliance>, surplusKw: Double): Appliance? =
         appliances.firstOrNull { it.state == RunState.Off && it.smart && surplusKw >= it.kw }
 
+    /** During an outage only the battery is left, and it is kept for the house (Sarcina 6). */
+    fun needsGridInOutage(a: Appliance, h: House): Boolean = h.gridDown && EnergyMath.surplusKw(h) < a.kw
+
     /** "Ce pot porni?": how an appliance fits in the current surplus. */
-    fun fit(a: Appliance, surplusKw: Double, first: Appliance? = null): String = when {
-        surplusKw >= a.kw && first != null && first.id != a.id && surplusKw < first.kw + a.kw -> "încape și el, dar nu simultan"
-        surplusKw >= a.kw -> "încape în surplus ✓"
-        surplusKw > 0.3 -> "parțial din rețea (≈ ${fmt((1 - surplusKw / a.kw) * a.cycleKwh * EnergyMath.PRICE_LEI_PER_KWH)} lei)"
-        else -> "acum ar folosi rețeaua (≈ ${fmt(a.cycleKwh * EnergyMath.PRICE_LEI_PER_KWH)} lei)"
+    fun fit(a: Appliance, h: House, first: Appliance? = null): String {
+        val surplusKw = EnergyMath.surplusKw(h)
+        return when {
+            needsGridInOutage(a, h) -> "pană de curent: cu aparatul pornit, bateria ar ține doar " +
+                hours(EnergyMath.autonomyHours(h.batteryPercent, h.reservePercent, EnergyMath.houseLoad(h) + a.kw))
+            surplusKw >= a.kw && first != null && first.id != a.id && surplusKw < first.kw + a.kw -> "încape și el, dar nu simultan"
+            surplusKw >= a.kw -> "încape în surplus ✓"
+            surplusKw > 0.3 -> "parțial din rețea (≈ ${fmt((1 - surplusKw / a.kw) * a.cycleKwh * EnergyMath.PRICE_LEI_PER_KWH)} lei)"
+            else -> "acum ar folosi rețeaua (≈ ${fmt(a.cycleKwh * EnergyMath.PRICE_LEI_PER_KWH)} lei)"
+        }
+    }
+
+    /** Tomorrow's forecast: sun from 10:00, ≈ 22 kWh of surplus until 15:00 (demo data). */
+    private const val TOMORROW_SURPLUS_KWH = 22.0
+
+    fun carPlan(c: Car) = EnergyMath.carPlan(
+        c.copy(acceptGrid = c.acceptGrid || c.mode == ChargeMode.Smart), TOMORROW_SURPLUS_KWH, sunStartsAfterMinTime = c.minTime < "10:00",
+    )
+
+    /** What the station will do with the settings of [c]. */
+    fun carPlanText(c: Car): String {
+        val p = carPlan(c)
+        return when {
+            c.mode == ChargeMode.Normal -> "Mașina se încarcă acum, din orice sursă."
+            c.mode == ChargeMode.Smart || c.acceptGrid ->
+                "Până la ${c.minTime} mașina ajunge la ${c.minPercent.coerceAtLeast(c.percent)}% (≈ ${p.gridCostLei.roundToInt()} lei din rețea), " +
+                    "apoi se încarcă din soare până la ${p.finalPercent}%."
+            else -> "Mașina se va încărca mâine între ~10:00 și ~15:00, estimat până la ${p.finalPercent}%. Te anunțăm când pornește încărcarea."
+        }
     }
 
     /** A comparison from daily life for a power value (Etapa 5, 2.4: "echivalente ușor de înțeles"). */
@@ -105,10 +132,7 @@ object SolarAssistant {
             listOf("innorat", "nor").any { it in c } -> draft(CLOUDY_CONDITION)
             "ploaie" in c || "ploua" in c -> draft(RAIN_CONDITION)
             "frig" in c || "inghet" in c -> draft(COLD_CONDITION)
-            "pornesc" in c || "pot porni" in c -> {
-                val surplus = EnergyMath.surplusKw(h)
-                Reply.Answer(h.appliances.joinToString("\n") { "${it.name}: ${fit(it, surplus)}" })
-            }
+            "pornesc" in c || "pot porni" in c -> Reply.Answer(h.appliances.joinToString("\n") { "${it.name}: ${fit(it, h)}" })
             "baterie" in c || "bateria" in c -> {
                 val hours = EnergyMath.autonomyHours(h.batteryPercent, h.reservePercent, EnergyMath.houseLoad(h))
                 Reply.Answer("Bateria are ${h.batteryPercent}%. La consumul actual ajunge pentru ${hours(hours)}.")

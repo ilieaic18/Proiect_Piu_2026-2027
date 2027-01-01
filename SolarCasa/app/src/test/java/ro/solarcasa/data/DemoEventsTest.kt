@@ -87,6 +87,8 @@ class DemoEventsTest {
         assertEquals(h.reservePercent, h.batteryPercent)
         assertEquals(h.circuits.filter { it.vital }, h.circuits.filter { it.on })
         assertTrue(h.circuits.any { it.on })
+        // During the outage no appliance may promise energy from the grid ("Ce pot porni?").
+        h.appliances.forEach { assertFalse(SolarAssistant.fit(it, h), "rețea" in SolarAssistant.fit(it, h)) }
         repo.play(DemoEvent.GridReturns)
         assertTrue(repo.house.value.gridReturned)
     }
