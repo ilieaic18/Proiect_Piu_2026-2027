@@ -1,0 +1,5 @@
+AVD SolarCasa_Test NU exista pe acest calculator (emulator -list-avds: numai Medium_Phone_API_37.0).
+S-a creat un AVD temporar cu acelasi nume, in scratchpad (ANDROID_AVD_HOME), din imaginea android-37.0 google_apis_playstore x86_64, 1080x2400, 420 dpi.
+Porniri: -gpu swiftshader_indirect si -gpu auto: qemu SIGSEGV, cu refuz SELinux 'execheap'. -gpu host: boot reusit (Android 17) dupa recrearea userdata.
+Comanda finala: emulator -avd SolarCasa_Test -port 5580 -no-window -no-snapshot-save -no-snapshot-load -memory 3072 -no-audio -no-boot-anim -gpu host
+Serverul adb: pornit din SDK (serverul vechi /usr/bin/adb a fost oprit o data). Toate comenzile catre dispozitiv au folosit -s emulator-5580.

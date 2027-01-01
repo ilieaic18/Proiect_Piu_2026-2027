@@ -1,0 +1,5 @@
+$ adb -s emulator-5580 logcat -b crash -d   (dupa parcurgerea celor 12 sarcini, APK compilat din clona HEAD)
+exit=0  linii=0
+
+$ adb -s emulator-5580 logcat -b crash -d   (APK livrat in Echipa_6_app.zip, dupa testul "Mai tarziu")
+exit=0  linii=0

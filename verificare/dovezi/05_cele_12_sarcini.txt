@@ -1,0 +1,102 @@
+Cele 12 sarcini: numar si tema in fiecare document
+
+Etapa 3:
+Sarcina 1: Simularea necesarului de panouri solare pentru faza de proiectare
+Sarcina 3: Crearea unui program de automatizare a consumului bazat pe vreme
+Sarcina 4: Analiza comparativă a consumului lunar din rețea
+Sarcina 6: Repartizarea manuală a energiei din baterii în caz de pană de curent
+Sarcina 7: Generarea raportului de producție pentru furnizorul de energie
+Sarcina 9: Configurarea profilului energetic în modul "Vacanță"
+Sarcina 10: Simularea impactului adăugării unor consumatori mari
+Sarcina 12: Identificarea tiparelor de consum ineficient (Echipamente energofage)
+
+Etapa 5:
+Sarcina 1 – Scenariul A. Simularea necesarului de panouri solare în faza de proiectare
+Sarcina 2 – Scenariul A. Corelarea producției solare cu consumul curent al casei
+Sarcina 3 – Scenariul A. Crearea unui program de automatizare a consumului bazat pe vreme
+Sarcina 4 – Scenariul A. Analiza comparativă a consumului lunar din rețea
+Sarcina 5 – Scenariul A. Diagnosticarea unei scăderi nejustificate de producție energetică
+Sarcina 6 – Scenariul A. Repartizarea manuală a energiei din baterii în caz de pană de curent
+Sarcina 7 – Scenariul A. Generarea raportului de producție pentru furnizorul de energie
+Sarcina 8 – Scenariul A. Programarea încărcării vehiculului electric exclusiv din surplus solar
+Sarcina 9 – Scenariul A. Configurarea profilului energetic în modul „Vacanță”
+Sarcina 10 – Scenariul A. Simularea impactului adăugării unor consumatori mari
+Sarcina 11 – Scenariul A. Ajustarea nivelului minim de rezervă al bateriei casei
+Sarcina 12 – Scenariul A. Identificarea tiparelor de consum ineficient (echipamente energofage)
+Sarcina 3 – Scenariul B. Crearea regulii bazate pe vreme prin comandă în limbaj natural
+Sarcina 5 – Scenariul B. Diagnosticarea scăderii de producție – cauză de întreținere (panouri
+Sarcina 6 – Scenariul B. Repartizarea energiei la pană de curent – baterie critică și utilizator în
+
+Etapa 6 (8 sarcini):
+2.1. Evaluare: Sarcina 2 – Scenariul A (Andrei verifică dacă poate porni mașina de spălat)
+2.2. Evaluare: Sarcina 6 – Scenariul A (Elena gestionează bateria în timpul unei pene de curent)
+2.3. Evaluare: Sarcina 5 – Scenariul A (Andrei diagnostichează o scădere de producție)
+2.4. Evaluare: Sarcina 3 – Scenariul A (Maria creează o regulă bazată pe vreme)
+2.5. Evaluare: Sarcina 8 – Scenariul A (Mihai programează încărcarea mașinii din surplus)
+2.6. Evaluare: Sarcina 9 – Scenariul A (Ioana activează profilul „Vacanță”)
+2.7. Evaluare: Sarcina 11 – Scenariul A (Andrei setează rezerva minimă a bateriei)
+
+Etapa 8:
+ Sarcina 2           Corelarea producției cu consumul („Acasă”, „Ce pot porni?”)
+ Sarcina 4           Compararea consumului lunar din rețea („Rapoarte”)
+ Sarcina 8           Încărcarea mașinii doar din surplus („Garaj”)
+ Sarcina 5           Diagnosticarea scăderii de producție („Alerte”)
+ Sarcina 6           Repartizarea energiei la o pană de curent („Mod urgență”)
+ Sarcina 11          Rezerva minimă a bateriei („Setări baterie”)
+ Sarcina 3           Regulă bazată pe vreme („Automatizări” > „Reguli”)
+ Sarcina 9           Profilul „Vacanță” („Automatizări” > „Profiluri”)
+ Sarcina 12          Consum ineficient („Energie” > „Consumatori”)
+ Sarcina 1           Dimensionarea sistemului („Planificare”)
+ Sarcina 7           Raportul pentru furnizor („Prosumator”)
+ Sarcina 10          Simularea unui consumator mare („Simulări”)
+
+Prezentare, diapozitivul 7:
+Demonstrația: o casă, patru momente, douăsprezece sarcini
+
+ Înainte de                 O zi obișnuită             Când ceva nu           La final de lună
+ cumpărare                  2 Ce pot porni acum?       merge                  12 De ce a crescut
+ 1 Ce sistem îmi                                       5 Producția a scăzut   consumul?
+                            8 Mașina, doar din
+ trebuie?                   soare                                             4 Compar lunile
+                                                       6 Pană de curent
+ 10 Ce schimbă o            3 O regulă pentru zile                            7 Raport pentru
+                                                       11 Rezerva bateriei
+ pompă de căldură?          înnorate                                          furnizor
+                                                       3 min 50 s
+ 2 min 40 s                 9 Plecăm în vacanță                               3 min 15 s
+                            5 min 15 s
+
+
+
+Pentru fiecare sarcină: situația reală → soluția → cazul de eroare.
+
+
+                                                                                                   7
+
+Aplicatie (README.md):
+| 1. Dimensionarea sistemului | Mai mult > Planificare |
+| 2. Producție și consum acum | Acasă, „Ce pot porni?” |
+| 3. Regulă bazată pe vreme | Automatizări > Regulă nouă, sau asistentul |
+| 4. Compararea consumului lunar din rețea | Rapoarte |
+| 5. Scăderea producției | Alerte (clopoțelul) |
+| 6. Pană de curent | Modul urgență, se deschide singur |
+| 7. Raport pentru furnizor | Mai mult > Prosumator |
+| 8. Încărcarea mașinii din surplus | Acasă > Mașina electrică, sau Mai mult > Garaj |
+| 9. Profilul Vacanță | Automatizări > Profiluri, sau Acasă > Profiluri rapide |
+| 10. Consumator mare nou | Mai mult > Planificare > Simulări |
+| 11. Rezerva bateriei | Energie > Bateria > Setări baterie |
+| 12. Consum anormal | Energie > Consumatori |
+
+Scenariul demonstratiei:
+Sarcina 1: Ce sistem îmi trebuie? (1 min 30 s)
+Sarcina 10: Ce schimbă o pompă de căldură? (1 min 10 s)
+Sarcina 2: Ce pot porni acum? (1 min 30 s)
+Sarcina 8: Mașina, doar din soare (1 min 15 s)
+Sarcina 9: Plecăm în vacanță (1 min 10 s)
+Sarcina 5: Producția a scăzut (1 min 20 s)
+Sarcina 6: Pană de curent (1 min 40 s)
+Sarcina 12: De ce a crescut consumul? (1 min)
+Sarcina 4: Compar lunile (1 min)
+Sarcina 7: Raport pentru furnizor (1 min 15 s)
+
+Observatie: Etapa 3, sarcina 11 cere rezerva de 20%; Etapa 5 si aplicatia recomanda 25% iarna.

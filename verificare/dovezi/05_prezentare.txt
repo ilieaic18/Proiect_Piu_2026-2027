@@ -1,0 +1,21 @@
+Prezentare: 9 diapozitive (7 + 2 de rezerva). Durate din note: 20+45+45+50+75+45+20 = 300 s.
+1 SLIDE 42 words; markers: []
+1 NOTES 50 words; markers: ['[Vorbitor 1 – 20 de secunde]']
+2 SLIDE 91 words; markers: []
+2 NOTES 94 words; markers: ['[Vorbitor 1 – 45 de secunde]']
+3 SLIDE 115 words; markers: []
+3 NOTES 102 words; markers: ['[Vorbitor 2 – 45 de secunde]']
+4 SLIDE 93 words; markers: []
+4 NOTES 106 words; markers: ['[Vorbitor 2 – 50 de secunde]']
+5 SLIDE 93 words; markers: []
+5 NOTES 147 words; markers: ['[Vorbitor 3 – 75 de secunde]']
+6 SLIDE 67 words; markers: []
+6 NOTES 95 words; markers: ['[Vorbitor 3 – 45 de secunde]']
+7 SLIDE 105 words; markers: []
+7 NOTES 63 words; markers: ['[Vorbitor 4 – 20 de secunde]', '[Porniți cronometrul: 15 minute.]']
+8 SLIDE 62 words; markers: []
+8 NOTES 37 words; markers: ['[Diapozitiv de rezervă, numai pentru întrebări.]']
+9 SLIDE 64 words; markers: []
+9 NOTES 37 words; markers: ['[Diapozitiv de rezervă, numai pentru întrebări.]']
+
+Cautat: lorem, ipsum, todo, xxx, click to add, faceti clic, [..], Vorbitor N

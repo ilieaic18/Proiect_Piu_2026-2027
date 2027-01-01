@@ -1,0 +1,51 @@
+Comparatie SHA-256: fisierele din Echipa_6_doc.zip fata de folderele Etapa_*
+
+d771c253d2ca4449  CITESTE-MA.txt  ->  (fara corespondent; fisier propriu arhivei)
+8bcdb6163ae51865  Etapa_2_3_Specificatie_si_sarcini/Etapa_2_3_Echipa_6.docx  ->  Etapa_2_3_completat/Etapa_2_3_Echipa_6.docx
+cf2149e05825bf14  Etapa_2_3_Specificatie_si_sarcini/Etapa_2_3_Echipa_6.pdf  ->  Etapa_2_3_completat/Etapa_2_3_Echipa_6.pdf
+147f43c4d87d184c  Etapa_4a_Exemple_scenarii/Etapa_4a_Scenarii_Echipa_6.docx  ->  Etapa_4a/Etapa_4a_Scenarii_Echipa_6.docx
+591ff42e08878968  Etapa_4a_Exemple_scenarii/Etapa_4a_Scenarii_Echipa_6.pdf  ->  Etapa_4a/Etapa_4a.pdf
+fabf566a3adc8503  Etapa_4_Prototip/Prototip_SolarCasa_Echipa_6.html  ->  Etapa_4_Prototip/Prototip_SolarCasa_Echipa_6.html
+efaf371aec53c568  Etapa_4_Prototip/Prototip_SolarCasa_Echipa_6.pdf  ->  Etapa_4_Prototip/Prototip_SolarCasa_Echipa_6.pdf
+2edce9345b066c42  Etapa_4_Prototip/Prototip_SolarCasa_Etapa4.penpot  ->  Etapa_4_Prototip/Penpot/Prototip_SolarCasa_Etapa4.penpot
+7e36b9f4f7e4df5d  Etapa_5_Scenarii/Etapa_5_Scenarii_Echipa_6.docx  ->  Etapa_5/Etapa_5_Scenarii_Echipa_6.docx
+29f098a6e60d9c59  Etapa_5_Scenarii/Etapa_5_Scenarii_Echipa_6.pdf  ->  Etapa_5/Etapa_5_Scenarii.pdf
+bf0e3c59b98c7a10  Etapa_6_Evaluare_simulare/Etapa_6_Evaluare_Simulare_Echipa_6.docx  ->  Etapa_6/Etapa_6_Evaluare_Simulare_Echipa_6.docx
+11ca741115a11d3c  Etapa_6_Evaluare_simulare/Etapa_6_Evaluare_Simulare_Echipa_6.pdf  ->  Etapa_6/Etapa_6_Evaluare_Simulare_Echipa_6.pdf
+3bd013d9e4cb8c6c  Etapa_7a_Exemple_evaluare_euristica/Etapa_7a_Exemple_Evaluare_Euristica_Echipa_6.docx  ->  Etapa_7a/Etapa_7a_Exemple_Evaluare_Euristica_Echipa_6.docx
+09abf7537c347c7a  Etapa_7a_Exemple_evaluare_euristica/Etapa_7a_Exemple_Evaluare_Euristica_Echipa_6.pdf  ->  Etapa_7a/Etapa_7a_Exemple_Evaluare_Euristica_Echipa_6.pdf
+03cb9dec11e51079  Etapa_8_Evaluare_euristica/Etapa_8_Evaluare_Euristica_Echipa_6.docx  ->  Etapa_8/Etapa_8_Evaluare_Euristica_Echipa_6.docx
+bf97d34458846b96  Etapa_8_Evaluare_euristica/Etapa_8_Evaluare_Euristica_Echipa_6.pdf  ->  Etapa_8/Etapa_8_Evaluare_Euristica_Echipa_6.pdf
+7b5061e3de6ea531  Etapa_9_Prezentare/Etapa_9_Prezentare_Echipa_6.pdf  ->  Etapa_9/Etapa_9_Prezentare_Echipa_6.pdf
+723c41020db3142b  Etapa_9_Prezentare/Etapa_9_Prezentare_Echipa_6.pptx  ->  Etapa_9/Etapa_9_Prezentare_Echipa_6.pptx
+
+Directoare in arhiva:
+CITESTE-MA.txt
+Etapa_2_3_Specificatie_si_sarcini
+Etapa_4a_Exemple_scenarii
+Etapa_4_Prototip
+Etapa_5_Scenarii
+Etapa_6_Evaluare_simulare
+Etapa_7a_Exemple_evaluare_euristica
+Etapa_8_Evaluare_euristica
+Etapa_9_Prezentare
+
+Fisiere din Etapa_* care nu sunt in arhiva (fara capturi, Etapa_7, zip):
+  Etapa_2_3_completat/Etapa_2_3_Echipa_6.html
+  Etapa_3_Analiza_sarcinilor.pdf
+  Etapa_4a/Etapa_4a_Scenarii_Echipa_6.html
+  Etapa_4a/Etapa_4a_Scenarii_Echipa_6_mov.html
+  Etapa_4a/Etapa_4a_Scenarii_Echipa_6_mov.pdf
+  Etapa_4_Prototip/Comparatie/Comparatie_Etapa4.html
+  Etapa_4_Prototip/Comparatie/Specificatii_Etapa4_evidentiat.pdf
+  Etapa_5/Etapa_5_Scenarii_Echipa_6.html
+  Etapa_6/backup_2026-11-24/Etapa_6_Evaluare_Simulare_Echipa_6.docx
+  Etapa_6/backup_2026-11-24/Etapa_6_Evaluare_Simulare_Echipa_6.html
+  Etapa_6/backup_2026-11-24/Etapa_6_Evaluare_Simulare_Echipa_6.pdf
+  Etapa_6/Etapa_6_Evaluare_Simulare_Echipa_6.html
+  Etapa_7a/Etapa_7a_Exemple_Evaluare_Euristica_Echipa_6.html
+  Etapa_8/Etapa_8_Evaluare_Euristica_Echipa_6.html
+  Etapa_9/Etapa_9_Scenariu_Demonstratie_Echipa_6.docx
+  Etapa_9/Etapa_9_Scenariu_Demonstratie_Echipa_6.html
+  Etapa_9/Etapa_9_Scenariu_Demonstratie_Echipa_6.pdf
+  Etapa_3_Analiza_sarcinilor.pdf (radacina proiectului)

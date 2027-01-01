@@ -1,0 +1,16 @@
+Sursa: app/build/test-results/testDebugUnitTest/*.xml
+ro.solarcasa.data.DemoEventsTest: tests=8 failures=0 errors=0 skipped=0
+ro.solarcasa.data.EnergyMathTest: tests=22 failures=0 errors=0 skipped=0
+ro.solarcasa.data.HouseRepositoryTest: tests=6 failures=0 errors=0 skipped=0
+ro.solarcasa.ui.ExportAndHelpTest: tests=5 failures=0 errors=0 skipped=0
+ro.solarcasa.ui.FormatTest: tests=1 failures=0 errors=0 skipped=0
+TOTAL: tests=42 passed=42 failed=0 errors=0 skipped=0
+
+Lint (lint-results-debug.xml): Error=0 Warning=31
+  UnusedResources: 15
+  GradleDependency: 8
+  UnusedAttribute: 3
+  AndroidGradlePluginVersion: 2
+  NewerVersionAvailable: 1
+  DataExtractionRules: 1
+  UseKtx: 1

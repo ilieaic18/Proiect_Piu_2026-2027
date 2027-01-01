@@ -1,0 +1,30 @@
+$ unzip Echipa_6_app.zip  |  git archive --prefix=SolarCasa/ HEAD  |  diff -rq
+diff exit=0
+fisiere sursa in zip: 134; in git archive: 134
+continut radacina: CITESTE-MA.txt SolarCasa SolarCasa-2.0.apk
+
+$ ./gradlew assembleRelease --no-build-cache   (in sursele extrase din zip)
+BUILD SUCCESSFUL in 35s
+49 actionable tasks: 49 executed
+EXIT=0
+sha256 APK compilat din sursele zip: 3db0a03130bdb73824804eae09cacdeb7e6dc47ac8f8997592042615997125c4
+
+META-INF/version-control-info.textproto din APK-ul livrat:
+repositories {
+  system: GIT
+  local_root_path: "$PROJECT_DIR"
+  revision: "ddb6ae8ddec1781a6b9e64a5d9922284e898a2e3"
+}
+din APK-ul compilat din clona:
+repositories {
+  system: GIT
+  local_root_path: "$PROJECT_DIR"
+  revision: "105389ff4681c5e4ac2325e95c7033820297a0d2"
+}
+classes.dex identic intre build din clona si build din sursele zip: da
+classes.dex APK livrat vs build curat HEAD: DIFERIT (2980868 vs 2980636 bytes)
+Ora APK in proiect: 30.12 22:39; surse app/src/main modificate inainte (22:38); commit 105389f la 22:44.
+
+gradle-daemon-jvm.properties: toolchainVersion=25
+Echipa_6_app/CITESTE-MA.txt:19:JDK 17 sau mai nou și Android SDK 37. În folderul SolarCasa: ./gradlew assembleRelease
+Echipa_6_app/SolarCasa/README.md:36:Este nevoie de JDK 17 sau mai nou și de Android SDK 37. Aplicația rulează de la Android 8.0 (API 26).

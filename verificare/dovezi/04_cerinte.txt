@@ -1,0 +1,67 @@
+Dimensiuni si pagini (PDF)
+Etapa_2_3_completat/Etapa_2_3_Echipa_6.pdf  202141 bytes  8 pagini
+Etapa_3_Analiza_sarcinilor.pdf  89801 bytes  4 pagini
+Etapa_4_Prototip/Prototip_SolarCasa_Echipa_6.pdf  1044510 bytes  17 pagini
+Etapa_4a/Etapa_4a.pdf  89014 bytes  3 pagini
+Etapa_5/Etapa_5_Scenarii.pdf  520268 bytes  21 pagini
+Etapa_6/Etapa_6_Evaluare_Simulare_Echipa_6.pdf  455279 bytes  16 pagini
+Etapa_7a/Etapa_7a_Exemple_Evaluare_Euristica_Echipa_6.pdf  935406 bytes  8 pagini
+Etapa_8/Etapa_8_Evaluare_Euristica_Echipa_6.pdf  3605790 bytes  31 pagini
+Etapa_9/Etapa_9_Prezentare_Echipa_6.pdf  869996 bytes  9 pagini
+Etapa_9/Etapa_9_Scenariu_Demonstratie_Echipa_6.pdf  221408 bytes  10 pagini
+
+Cautare limita de dimensiune in specificatie (MB, megabyte, dimensiune, marime):
+0
+
+Etapa 3 (2_3): campuri pe sarcina
+  Punct de start: 12
+  Utilizatori: 12
+  Intenție: 12
+  Motivație: 12
+  Context: 12
+  Pași (sub-task 12
+  camp 'Relevanta'/'Complexitate': 0
+Etapa_3_Analiza_sarcinilor.pdf (radacina): aparitii 'Pași': 0
+
+Etapa 5: scenarii si numarul de pasi
+  Sarcina 1 – Scenariul A. Sim: 7 pasi
+  Sarcina 2 – Scenariul A. Cor: 5 pasi
+  Sarcina 3 – Scenariul A. Cre: 6 pasi
+  Sarcina 4 – Scenariul A. Ana: 5 pasi
+  Sarcina 5 – Scenariul A. Dia: 5 pasi
+  Sarcina 6 – Scenariul A. Rep: 5 pasi
+  Sarcina 7 – Scenariul A. Gen: 5 pasi
+  Sarcina 8 – Scenariul A. Pro: 4 pasi
+  Sarcina 9 – Scenariul A. Con: 4 pasi
+  Sarcina 10 – Scenariul A. Si: 5 pasi
+  Sarcina 11 – Scenariul A. Aj: 4 pasi
+  Sarcina 12 – Scenariul A. Id: 4 pasi
+  Sarcina 3 – Scenariul B. Cre: 4 pasi
+  Sarcina 5 – Scenariul B. Dia: 4 pasi
+  Sarcina 6 – Scenariul B. Rep: 4 pasi
+
+Etapa 6: pasi evaluati: 37 (unul are caracter de pagina noua in fata)
+  'Va încerca': 37
+  'alt element': 37
+  'Va înțelege': 37
+  'Va observa utilizatorul' (doua intrebari/pas): 74
+
+Etapa 8: subsectiuni 'De ce este respectata' (4 grupuri x 10 euristici): 40
+
+Etapa 4: tabelul 'Rezultatele testarii' (gol):
+Rezultatele testării
+          Sarcina                     Utilizator de test                            Finalizată (da / cu ajutor / nu)                   Timp               Dificultate (1 – 5)                  Probleme 
+ Sarcina 2
+ Sarcina 5
+ Sarcina 6
+ Sarcina 3
+ Sarcina 8
+ Sarcina 9
+ Sarcina 11
+ Sarcina 12
+Concluzii
+
+Diacritice lipsa pe pagina de titlu Etapa 2/3:
+Echipa: Calacean Titus , Vlad Sarandan, Boldor Alexandru, Arion Ilie
+
+Scenariul demonstratiei: suma duratelor pe sarcini = 900 s (15 min)
