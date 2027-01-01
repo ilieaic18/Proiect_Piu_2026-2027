@@ -26,6 +26,22 @@ Testarea cu APK-ul livrat, într-un emulator vizibil, a găsit alte trei problem
 
 Compilarea, testele și APK-ul: [build_si_apk.txt](dovezi/09_corecturi/build_si_apk.txt).
 
+## Testul pe telefon (01.01.2027)
+
+APK-ul din `Echipa_6_app.zip` a fost instalat pe un telefon Samsung cu Android 17 (1080 × 2340, tema întunecată).
+
+| Test | Rezultat pe telefon | Verdict | Dovadă |
+|---|---|---|---|
+| Pana de la 02:15, „Doar strictul necesar” | promite ≈ 3 h și dă ≈ 3 h, cu 2 consumatori | TRECUT | [înainte](dovezi/10_telefon/02_pana_0215_inainte.png), [după](dovezi/10_telefon/03_pana_0215_dupa.png) |
+| Pana de la 20:15, cu releul cuptorului defect | promite ≈ 20 ore; releul nu răspunde, deci rămân ≈ 6 ore și apare „Oprește-l manual de la tablou” (cazul de eroare planificat) | TRECUT | [înainte](dovezi/10_telefon/08_pana_seara.png), [după](dovezi/10_telefon/09_pana_seara_releu.png) |
+| „Ce pot porni?” în pană | lista arată cât ar ține bateria, fără butoane de pornire | TRECUT | [lista](dovezi/10_telefon/04_ce_pot_porni_in_pana.png) |
+| „Folosește Inteligent (AI)” pe „Acasă”, apoi „Garaj” | modul „Inteligent (AI)” este selectat; planul ajunge la ≈ 87% | TRECUT | [întrebarea](dovezi/10_telefon/05_acasa_intrebare.png), [modul](dovezi/10_telefon/06_garaj_inteligent.png), [rezultatul](dovezi/10_telefon/07_garaj_rezultat.png) |
+| Titlul balanței noaptea | „Consumi mai mult decât produci” | TRECUT | [acasă](dovezi/10_telefon/05_acasa_intrebare.png) |
+| Pornire, cele cinci file, repornire | pornire în 0,28 s; nicio oprire neașteptată | TRECUT | [pornire](dovezi/10_telefon/01_pornire.png) |
+
+Notificările „Pană de curent” și „Surplus insuficient azi” au ajuns în sistem. Deschiderea lor din panoul telefonului nu a fost testată.
+Pe telefon nu au fost repetate: toate cele 12 sarcini, PDF-urile, widgetul, TalkBack. Bara de stare este tăiată din capturi.
+
 ## Verdict scurt
 
 **Aplicația funcționează, dar verificarea nu trece integral.**
