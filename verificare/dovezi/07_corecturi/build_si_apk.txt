@@ -1,0 +1,18 @@
+$ git clone <SolarCasa local> && ./gradlew --no-build-cache testDebugUnitTest lintDebug assembleRelease
+BUILD SUCCESSFUL in 1m 11s
+84 actionable tasks: 84 executed
+Teste: 42, eșuate: 0. Lint: 0 erori, 31 de avertismente.
+
+APK-ul din Echipa_6_app.zip (SolarCasa-2.0.apk)
+sha256=d0c89e605930370267ee6f75ecc06cede3299164f86544d7e454df87c96f41c2
+version-control-info: 0919545bb058ebdd0d9f4a1199bde0623063c506 (ultimul commit din depozitul de lucru)
+classes.dex, primele 16 cifre SHA-256:
+  APK din arhivă                       42183a8940543ff8
+  compilat din clona curată            42183a8940543ff8
+  compilat din sursele din arhivă      42183a8940543ff8
+Surse din arhivă comparate cu git archive HEAD: 134 de fișiere identice.
+
+Proba pe emulator (Android 17), cu APK-ul din arhivă:
+  Acasă, 22:30, profil Vacanță: „Consumi mai mult decât produci”
+  PDF-ul planului și PDF-ul pentru furnizor: grafic lunar, văzut în previzualizarea de tipărire
+  logcat -b crash: 0 linii

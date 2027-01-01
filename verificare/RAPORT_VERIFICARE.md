@@ -4,6 +4,16 @@ Data: 01.01.2027. Cod verificat: commit `105389f` din depozitul de lucru. Folder
 
 Verificarea a folosit și arhivele de predare `Echipa_6_app.zip` și `Echipa_6_doc.zip`, care nu sunt în acest depozit. Observațiile despre confidențialitate și despre organizarea echipei nu sunt în acest fișier.
 
+## Corecturi după verificare (01.01.2027)
+
+Restul raportului descrie starea dinaintea acestor corecturi.
+
+| Problema | Corectura | Dovadă |
+|---|---|---|
+| P2: grafic lipsă în PDF-uri | planul sistemului și raportul pentru furnizor au grafic lunar; parametrul `chart` este acum obligatoriu | [plan](dovezi/07_corecturi/pdf_plan_print.png), [furnizor](dovezi/07_corecturi/pdf_furnizor_print.png) |
+| P3: APK-ul nu provine din ultimul commit | APK compilat dintr-o clonă curată, arhiva refăcută | [compilare și APK](dovezi/07_corecturi/build_si_apk.txt) |
+| P4: titlu greșit noaptea | „Producția acoperă consumul” apare numai dacă panourile dau cel puțin 80% din consum | [captură](dovezi/07_corecturi/acasa_noaptea.png) |
+
 ## Verdict scurt
 
 **Aplicația funcționează, dar verificarea nu trece integral.**
