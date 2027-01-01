@@ -14,6 +14,18 @@ Restul raportului descrie starea dinaintea acestor corecturi.
 | P3: APK-ul nu provine din ultimul commit | APK compilat dintr-o clonă curată, arhiva refăcută | [compilare și APK](dovezi/07_corecturi/build_si_apk.txt) |
 | P4: titlu greșit noaptea | „Producția acoperă consumul” apare numai dacă panourile dau cel puțin 80% din consum | [captură](dovezi/07_corecturi/acasa_noaptea.png) |
 
+## Corecturi după testarea pe ecran (01.01.2027)
+
+Testarea cu APK-ul livrat, într-un emulator vizibil, a găsit alte trei probleme. Ele sunt corectate.
+
+| Problema | Corectura | Dovadă |
+|---|---|---|
+| Sarcina 6, ora 02:15: „Doar strictul necesar” promitea ≈ 3 h și dădea ≈ 50 min | un cuptor oprit, cu releu defect, rămâne oprit; rezultatul este ≈ 3 h | [înainte de aplicare](dovezi/09_corecturi/p1_inainte.png), [după](dovezi/09_corecturi/p1_dupa.png), [releu defect, cuptor pornit](dovezi/09_corecturi/p1_seara_releu.png) |
+| Sarcina 8: „Garaj” arăta modul vechi după „Folosește Inteligent (AI)” | formularul și planul urmează modul ales pe „Acasă” și „Anulează” | [întrebarea](dovezi/09_corecturi/p2_acasa_intrebare.png), [garajul](dovezi/09_corecturi/p2_garaj_inteligent.png) |
+| „Ce pot porni?” oferea energie din rețea în timpul unei pene | lista arată cât ar ține bateria și nu mai are butoane de pornire | [lista](dovezi/09_corecturi/p3_ce_pot_porni_in_pana.png) |
+
+Compilarea, testele și APK-ul: [build_si_apk.txt](dovezi/09_corecturi/build_si_apk.txt).
+
 ## Verdict scurt
 
 **Aplicația funcționează, dar verificarea nu trece integral.**
