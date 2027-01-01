@@ -26,11 +26,17 @@ class EnergyMathTest {
     }
 
     @Test
-    fun `cloudy morning is a deficit covered by the battery`() {
+    fun `cloudy morning and a quiet night are a deficit covered by the battery`() {
         val f = EnergyMath.flows(DemoData.house(Scenario.CloudyMorning))
         assertEquals(Balance.Deficit, f.balance)
         assertEquals(-0.8, f.battery, 0.01)
         assertEquals(0.0, f.grid, 0.01)
+        // Vacation at night: 0 kW from the panels and only 0.2 kW in the house is still a deficit (Etapa 9, verificare).
+        val night = EnergyMath.flows(DemoData.house(Scenario.EveningCar).copy(profile = ProfileId.Vacation))
+        assertEquals(0.18, night.house, 0.01)
+        assertEquals(Balance.Deficit, night.balance)
+        // By day, a small gap stays "even".
+        assertEquals(Balance.Even, EnergyMath.flows(sunny.copy(solarKw = 1.0)).balance)
     }
 
     @Test

@@ -27,6 +27,8 @@ object EnergyMath {
     const val PANEL_M2 = 2.16
     const val COST_EUR_PER_KWP = 1000.0
     private const val EVEN_THRESHOLD_KW = 0.3
+    /** "Even" allows a small gap, but never more than this part of the consumption: at night 0 kW does not cover 0.2 kW. */
+    private const val EVEN_SHARE = 0.2
 
     /** PVGIS 5.3: monthly production (kWh) of the 6 kWp demo system in Cluj-Napoca, south, 35°. */
     val PVGIS_6KWP_CLUJ = listOf(315.0, 416.7, 644.3, 710.6, 769.3, 796.9, 843.6, 827.8, 703.2, 600.4, 382.9, 258.9)
@@ -68,8 +70,8 @@ object EnergyMath {
         }
         val grid = if (h.gridDown) 0.0 else surplus - battery
         val balance = when {
-            abs(surplus) <= EVEN_THRESHOLD_KW -> Balance.Even
-            surplus > 0 -> Balance.Surplus
+            surplus > EVEN_THRESHOLD_KW -> Balance.Surplus
+            surplus >= -min(EVEN_THRESHOLD_KW, EVEN_SHARE * house) -> Balance.Even
             else -> Balance.Deficit
         }
         return Flows(h.solarKw, house, battery, grid, balance)
