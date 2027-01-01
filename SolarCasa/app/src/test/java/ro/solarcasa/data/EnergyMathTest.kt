@@ -26,11 +26,17 @@ class EnergyMathTest {
     }
 
     @Test
-    fun `cloudy morning is a deficit covered by the battery`() {
+    fun `cloudy morning and a quiet night are a deficit covered by the battery`() {
         val f = EnergyMath.flows(DemoData.house(Scenario.CloudyMorning))
         assertEquals(Balance.Deficit, f.balance)
         assertEquals(-0.8, f.battery, 0.01)
         assertEquals(0.0, f.grid, 0.01)
+        // Vacation at night: 0 kW from the panels and only 0.2 kW in the house is still a deficit (Etapa 9, verificare).
+        val night = EnergyMath.flows(DemoData.house(Scenario.EveningCar).copy(profile = ProfileId.Vacation))
+        assertEquals(0.18, night.house, 0.01)
+        assertEquals(Balance.Deficit, night.balance)
+        // By day, a small gap stays "even".
+        assertEquals(Balance.Even, EnergyMath.flows(sunny.copy(solarKw = 1.0)).balance)
     }
 
     @Test
@@ -75,6 +81,9 @@ class EnergyMathTest {
         assertEquals(9.0, plan.gridKwhForMinimum, 0.01)
         assertEquals(11.7, plan.gridCostLei, 0.01)
         assertEquals(72, plan.finalPercent)
+        // "Inteligent (AI)" takes the minimum from the grid, so its plan is not the solar-only plan.
+        assertTrue(SolarAssistant.carPlanText(Car(mode = ChargeMode.SolarOnly)).contains("72%"))
+        assertTrue(SolarAssistant.carPlanText(Car(mode = ChargeMode.Smart)).let { "50% (≈ 12 lei din rețea)" in it && "87%" in it })
     }
 
     @Test

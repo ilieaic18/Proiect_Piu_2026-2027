@@ -55,6 +55,7 @@ import ro.solarcasa.data.House
 import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.data.Notice
 import ro.solarcasa.data.SolarAssistant
+import ro.solarcasa.data.withCircuits
 import ro.solarcasa.data.withNormalSupply
 import ro.solarcasa.data.withSupplyLater
 import ro.solarcasa.ui.components.SlideToConfirm
@@ -123,9 +124,7 @@ class EmergencyViewModel(private val repository: HouseRepository) : ViewModel() 
         val h = repository.house.value
         // Sarcina 6, scenariul B, E2: from outside, the command needs the internet. Nothing changes in the house.
         if (h.awayFromHome && !h.online) return repository.set { it.copy(commandFailed = true) }
-        val sel = uiState.value.selected
-        // A relay that does not answer keeps its circuit powered (Sarcina 6, E1).
-        val after = h.circuits.map { it.copy(on = sel.getValue(it.id) || !it.responds) }
+        val after = h.withCircuits(uiState.value.selected).circuits
         repository.perform(
             "$APPLIED ${after.count { it.on }} consumatori activi.",
             message = null, // this screen shows the result; the snackbar belongs to the normal screens

@@ -1,0 +1,9 @@
+$ git clone <SolarCasa local> && ./gradlew --no-build-cache testDebugUnitTest lintDebug assembleRelease
+BUILD SUCCESSFUL in 1m 10s (84 actionable tasks: 84 executed)
+Teste: 42, eșuate sau sărite: 0. Lint: 0 erori, 31 avertismente.
+
+SolarCasa-2.0.apk (din Echipa_6_app.zip)
+revision: e080a884f63ff903c0248bc25687dc21b59530d2
+SHA-256: 9ef50b5871bd34cb96f7e716b8b675d911a5261e7c8f69a9ec822d8e7f6d4589
+
+Testat pe emulator (Android 17, 1080 x 2400). Jurnalul de erori fatale: 0 linii.

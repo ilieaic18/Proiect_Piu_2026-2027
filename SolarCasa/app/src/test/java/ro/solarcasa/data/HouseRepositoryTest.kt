@@ -41,6 +41,14 @@ class HouseRepositoryTest {
         assertEquals(18, h.batteryPercent)
         assertEquals(h.circuits.filter { it.essential }, h.circuits.filter { it.on })
         assertEquals(2.1, EnergyMath.autonomyHours(h.batteryPercent, h.reservePercent, EnergyMath.houseLoad(h)), 0.1)
+
+        // "Doar strictul necesar" gives the ≈ 3 hours that it promises: the oven was off and stays off.
+        val strict = h.withCircuits(h.circuits.associate { it.id to it.strictlyNeeded })
+        assertEquals(strict.circuits.filter { it.strictlyNeeded }, strict.circuits.filter { it.on })
+        assertEquals(3.0, EnergyMath.autonomyHours(strict.batteryPercent, strict.reservePercent, EnergyMath.houseLoad(strict)), 0.1)
+        // An oven that is on stays on, because its relay does not answer (E1).
+        val evening = DemoData.house(Scenario.GridOutage)
+        assertTrue(evening.withCircuits(evening.circuits.associate { it.id to it.essential }).circuits.first { it.id == "oven" }.on)
     }
 
     @Test

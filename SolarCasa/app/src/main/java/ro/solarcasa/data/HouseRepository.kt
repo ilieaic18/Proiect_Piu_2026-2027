@@ -139,6 +139,11 @@ fun House.withSupplyLater() = withNormalSupply().let {
     if (circuits.all { c -> c.on }) it else it.copy(circuits = circuits, notices = it.notices + Notice.SupplyOff)
 }
 
+/** Applies the selection of the emergency mode. A relay that does not answer cannot turn its circuit off (Sarcina 6, E1). */
+fun House.withCircuits(selected: Map<String, Boolean>) = copy(
+    circuits = circuits.map { it.copy(on = selected.getValue(it.id) || (it.on && !it.responds)) },
+)
+
 /** The family chooses the essential consumers before an outage (Etapa 5, sarcina 6: "configurată anterior"). */
 fun House.withEssentials(ids: Set<String>) = copy(
     circuits = circuits.map { it.copy(essential = it.id in ids, on = if (scenario == Scenario.LongOutage) it.id in ids else it.on) },

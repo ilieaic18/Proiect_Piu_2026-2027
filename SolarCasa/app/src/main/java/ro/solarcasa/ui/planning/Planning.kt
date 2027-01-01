@@ -41,6 +41,7 @@ import ro.solarcasa.data.EnergyMath.Plan
 import ro.solarcasa.data.House
 import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.navigation.Simulations
+import ro.solarcasa.ui.PdfChart
 import ro.solarcasa.ui.ReportExport
 import ro.solarcasa.ui.components.AiCard
 import ro.solarcasa.ui.components.BarChart
@@ -150,6 +151,11 @@ class PlanningViewModel(private val repository: HouseRepository) : ViewModel() {
                     "cost ${EnergyMath.COST_EUR_PER_KWP.toInt()} €/kWp, pierderi de sistem 14%.",
             )
     }
+
+    /** The same series as the chart on the screen. */
+    fun pdfChart(ui: UiState) = PdfChart(
+        DemoData.MONTHS, "Producție (kWh)" to ui.chosen.monthlyProduction, "Consum (kWh)" to ui.consumption,
+    )
 }
 
 private fun PlanningViewModel.Form.houseText() =
@@ -248,7 +254,10 @@ fun PlanningScreen(onNavigate: (Any) -> Unit, onBack: (() -> Unit)?) {
         MonthlyChart(ui.chosen, ui.consumption)
         PrimaryButton("Salvează și exportă PDF", {
             vm.save(ui.chosen)
-            ReportExport.sharePdf(context, "SolarCasa_plan_${ui.chosen.panels}_panouri.pdf", "SolarCasa – plan sistem fotovoltaic", vm.pdfLines(ui))
+            ReportExport.sharePdf(
+                context, "SolarCasa_plan_${ui.chosen.panels}_panouri.pdf", "SolarCasa – plan sistem fotovoltaic", vm.pdfLines(ui),
+                chart = vm.pdfChart(ui),
+            )
         })
         SavedList("Variante salvate", ui.saved)
     }

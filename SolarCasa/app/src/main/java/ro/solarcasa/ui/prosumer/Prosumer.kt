@@ -42,6 +42,7 @@ import ro.solarcasa.data.EnergyMath.ReportPeriod
 import ro.solarcasa.data.EnergyMath.SupplierReport
 import ro.solarcasa.data.HouseRepository
 import ro.solarcasa.navigation.ProsumerReport
+import ro.solarcasa.ui.PdfChart
 import ro.solarcasa.ui.ReportExport
 import ro.solarcasa.ui.components.BarChart
 import ro.solarcasa.ui.components.InfoCard
@@ -143,6 +144,16 @@ class ProsumerViewModel(private val repository: HouseRepository) : ViewModel() {
             )
     }
 
+    /** The months of the selected period, as in the table. */
+    fun pdfChart(): PdfChart {
+        val months = form.value.period.months
+        return PdfChart(
+            months.map { DemoData.MONTHS[it] },
+            "Injectat în rețea (kWh)" to months.map { DemoData.injected[it].toDouble() },
+            "Consumat din rețea (kWh)" to months.map { DemoData.fromGrid[it].toDouble() },
+        )
+    }
+
     /** The same monthly table for a spreadsheet program. */
     fun csvRows(): List<List<String>> {
         val ui = toUi(form.value, null)
@@ -205,7 +216,7 @@ fun ProsumerReportScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val share = { email: Boolean ->
         ReportExport.sharePdf(
-            context, vm.fileName(), REPORT_TITLE, vm.pdfLines(),
+            context, vm.fileName(), REPORT_TITLE, vm.pdfLines(), chart = vm.pdfChart(),
             emailTo = DemoData.SUPPLIER_EMAIL.takeIf { email }, body = vm.emailBody().takeIf { email },
         )
     }

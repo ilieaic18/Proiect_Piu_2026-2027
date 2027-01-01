@@ -4,6 +4,44 @@ Data: 01.01.2027. Cod verificat: commit `105389f` din depozitul de lucru. Folder
 
 Verificarea a folosit și arhivele de predare `Echipa_6_app.zip` și `Echipa_6_doc.zip`, care nu sunt în acest depozit. Observațiile despre confidențialitate și despre organizarea echipei nu sunt în acest fișier.
 
+## Corecturi după verificare (01.01.2027)
+
+Restul raportului descrie starea dinaintea acestor corecturi.
+
+| Problema | Corectura | Dovadă |
+|---|---|---|
+| P2: grafic lipsă în PDF-uri | planul sistemului și raportul pentru furnizor au grafic lunar; parametrul `chart` este acum obligatoriu | [plan](dovezi/07_corecturi/pdf_plan_print.png), [furnizor](dovezi/07_corecturi/pdf_furnizor_print.png) |
+| P3: APK-ul nu provine din ultimul commit | APK compilat dintr-o clonă curată, arhiva refăcută | [compilare și APK](dovezi/07_corecturi/build_si_apk.txt) |
+| P4: titlu greșit noaptea | „Producția acoperă consumul” apare numai dacă panourile dau cel puțin 80% din consum | [captură](dovezi/07_corecturi/acasa_noaptea.png) |
+
+## Corecturi după testarea pe ecran (01.01.2027)
+
+Testarea cu APK-ul livrat, într-un emulator vizibil, a găsit alte trei probleme. Ele sunt corectate.
+
+| Problema | Corectura | Dovadă |
+|---|---|---|
+| Sarcina 6, ora 02:15: „Doar strictul necesar” promitea ≈ 3 h și dădea ≈ 50 min | un cuptor oprit, cu releu defect, rămâne oprit; rezultatul este ≈ 3 h | [înainte de aplicare](dovezi/09_corecturi/p1_inainte.png), [după](dovezi/09_corecturi/p1_dupa.png), [releu defect, cuptor pornit](dovezi/09_corecturi/p1_seara_releu.png) |
+| Sarcina 8: „Garaj” arăta modul vechi după „Folosește Inteligent (AI)” | formularul și planul urmează modul ales pe „Acasă” și „Anulează” | [întrebarea](dovezi/09_corecturi/p2_acasa_intrebare.png), [garajul](dovezi/09_corecturi/p2_garaj_inteligent.png) |
+| „Ce pot porni?” oferea energie din rețea în timpul unei pene | lista arată cât ar ține bateria și nu mai are butoane de pornire | [lista](dovezi/09_corecturi/p3_ce_pot_porni_in_pana.png) |
+
+Compilarea, testele și APK-ul: [build_si_apk.txt](dovezi/09_corecturi/build_si_apk.txt).
+
+## Testul pe telefon (01.01.2027)
+
+APK-ul din `Echipa_6_app.zip` a fost instalat pe un telefon Samsung cu Android 17 (1080 × 2340, tema întunecată).
+
+| Test | Rezultat pe telefon | Verdict | Dovadă |
+|---|---|---|---|
+| Pana de la 02:15, „Doar strictul necesar” | promite ≈ 3 h și dă ≈ 3 h, cu 2 consumatori | TRECUT | [înainte](dovezi/10_telefon/02_pana_0215_inainte.png), [după](dovezi/10_telefon/03_pana_0215_dupa.png) |
+| Pana de la 20:15, cu releul cuptorului defect | promite ≈ 20 ore; releul nu răspunde, deci rămân ≈ 6 ore și apare „Oprește-l manual de la tablou” (cazul de eroare planificat) | TRECUT | [înainte](dovezi/10_telefon/08_pana_seara.png), [după](dovezi/10_telefon/09_pana_seara_releu.png) |
+| „Ce pot porni?” în pană | lista arată cât ar ține bateria, fără butoane de pornire | TRECUT | [lista](dovezi/10_telefon/04_ce_pot_porni_in_pana.png) |
+| „Folosește Inteligent (AI)” pe „Acasă”, apoi „Garaj” | modul „Inteligent (AI)” este selectat; planul ajunge la ≈ 87% | TRECUT | [întrebarea](dovezi/10_telefon/05_acasa_intrebare.png), [modul](dovezi/10_telefon/06_garaj_inteligent.png), [rezultatul](dovezi/10_telefon/07_garaj_rezultat.png) |
+| Titlul balanței noaptea | „Consumi mai mult decât produci” | TRECUT | [acasă](dovezi/10_telefon/05_acasa_intrebare.png) |
+| Pornire, cele cinci file, repornire | pornire în 0,28 s; nicio oprire neașteptată | TRECUT | [pornire](dovezi/10_telefon/01_pornire.png) |
+
+Notificările „Pană de curent” și „Surplus insuficient azi” au ajuns în sistem. Deschiderea lor din panoul telefonului nu a fost testată.
+Pe telefon nu au fost repetate: toate cele 12 sarcini, PDF-urile, widgetul, TalkBack. Bara de stare este tăiată din capturi.
+
 ## Verdict scurt
 
 **Aplicația funcționează, dar verificarea nu trece integral.**

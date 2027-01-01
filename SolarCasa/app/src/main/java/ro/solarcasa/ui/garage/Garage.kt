@@ -27,7 +27,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import androidx.lifecycle.viewModelScope
 import kotlin.math.roundToInt
 import ro.solarcasa.R
@@ -46,31 +50,27 @@ import ro.solarcasa.ui.fmt
 import ro.solarcasa.ui.screenViewModel
 
 class GarageViewModel(private val repository: HouseRepository) : ViewModel() {
-    /** Tomorrow's forecast: sun from 10:00, ≈ 22 kWh of surplus until 15:00 (demo data). */
-    private val tomorrowSurplusKwh = 22.0
-
     private val state = MutableStateFlow(repository.house.value.car)
     val car = state.asStateFlow()
 
     /** What the station really does now. [car] is the form, before "Salvează". */
     val saved = repository.uiState(viewModelScope) { it.car }
 
+    init {
+        // The settings can change on another screen ("Acasă", "Anulează"): the form then shows the new ones, not the old ones.
+        viewModelScope.launch {
+            repository.house.map { Car().withForm(it.car) }.distinctUntilChanged().drop(1).collect { state.value = it }
+        }
+    }
+
     fun edit(change: (Car) -> Car) = state.update(change)
 
     fun changed(form: Car, saved: Car) = form.mode != saved.mode || form.minPercent != saved.minPercent ||
         form.minTime != saved.minTime || form.acceptGrid != saved.acceptGrid
 
-    fun plan(c: Car) = EnergyMath.carPlan(c, tomorrowSurplusKwh, sunStartsAfterMinTime = c.minTime < "10:00")
-
     fun save() {
         val c = repository.house.value.car.withForm(state.value)
-        val p = plan(c)
-        val text = when {
-            c.mode == ChargeMode.Normal -> "Mașina se încarcă acum, din orice sursă."
-            c.mode == ChargeMode.Smart || c.acceptGrid ->
-                "Până la ${c.minTime} mașina ajunge la ${c.minPercent}% (≈ ${p.gridCostLei.fmt(0)} lei din rețea), apoi se încarcă din soare până la ${p.finalPercent}%."
-            else -> "Mașina se va încărca mâine între ~10:00 și ~15:00, estimat până la ${p.finalPercent}%. Te anunțăm când pornește încărcarea."
-        }
+        val text = SolarAssistant.carPlanText(c)
         val old = repository.house.value.car
         repository.perform(text, undo = { h -> h.copy(car = h.car.withForm(old).copy(plan = old.plan)) }) { h -> h.copy(car = h.car.withForm(c).copy(plan = text)) }
     }
@@ -88,7 +88,7 @@ fun GarageScreen(onBack: () -> Unit) {
     val form by vm.car.collectAsStateWithLifecycle()
     val saved by vm.saved.collectAsStateWithLifecycle()
     val car = saved.withForm(form)
-    val plan = vm.plan(car)
+    val plan = SolarAssistant.carPlan(car)
     ScreenScaffold("Garaj", onBack = onBack) {
         InfoCard(title = "Stația de încărcare", icon = R.drawable.ic_ev_station) {
             if (car.connected) {
@@ -155,7 +155,7 @@ fun GarageScreen(onBack: () -> Unit) {
                 when {
                     car.mode == ChargeMode.Normal ->
                         "Mașina se încarcă imediat până la $FULL_CHARGE%, în ${SolarAssistant.hours(needed / STATION_KW)}."
-                    fromGrid -> "Până la ${car.minTime}: ${car.minPercent.coerceAtLeast(car.percent)}%. Mâine seară: ≈ ${vm.plan(car.copy(acceptGrid = true)).finalPercent}%."
+                    fromGrid -> "Până la ${car.minTime}: ${car.minPercent.coerceAtLeast(car.percent)}%. Mâine seară: ≈ ${plan.finalPercent}%."
                     plan.gridKwhForMinimum > 0 -> "Mașina NU va avea ${car.minPercent}% la ${car.minTime}. Mâine seară: ≈ ${plan.finalPercent}%."
                     else -> "Mâine seară: ≈ ${plan.finalPercent}%, numai din soare."
                 },

@@ -108,9 +108,10 @@ class HomeViewModel(private val repository: HouseRepository) : ViewModel() {
             Notice.ArrivedHome -> if (yes) stopVacation()
             Notice.SupplyOff -> if (yes) repository.perform("Alimentarea normală este restabilită.") { it.withNormalSupply() }
             Notice.LowSurplus -> if (yes) {
-                val old = repository.house.value.car.mode
-                repository.perform("Mașina folosește modul Inteligent (AI)", undo = { it.copy(car = it.car.copy(mode = old)) }) {
-                    it.copy(car = it.car.copy(mode = ChargeMode.Smart))
+                val old = repository.house.value.car
+                val smart = old.copy(mode = ChargeMode.Smart)
+                repository.perform("Mașina folosește modul Inteligent (AI)", undo = { it.copy(car = it.car.copy(mode = old.mode, plan = old.plan)) }) {
+                    it.copy(car = it.car.copy(mode = smart.mode, plan = SolarAssistant.carPlanText(smart)))
                 }
             }
             Notice.RainMissing -> {
@@ -317,32 +318,37 @@ fun AppliancesScreen(onBack: () -> Unit) {
     val ui by vm.uiState.collectAsStateWithLifecycle()
     ScreenScaffold("Ce pot porni?", onBack = onBack) {
         val surplus = ui.surplus
+        if (ui.house.gridDown) {
+            Text("Pană de curent: casa folosește doar bateria (${ui.house.batteryPercent}%). Pornește aparatele mari când revine rețeaua.", style = MaterialTheme.typography.titleMedium)
+        }
         Text(
             if (surplus > 0.3) "Surplus acum: ${surplus.kw()}, până la ≈ ${ui.house.surplusUntil ?: "–"} (prognoză)."
             else "Acum nu ai surplus. Cel mai bun moment${if (ui.house.solarKw == 0.0) ": mâine," else " azi:"} 12:30 – 14:30 (gratuit).",
             style = MaterialTheme.typography.bodyLarge,
         )
         TermHelp("kW", "Surplus")
-        ui.house.appliances.forEach { a -> ApplianceCard(a, surplus, vm, ui.house.surplusUntil) }
+        ui.house.appliances.forEach { a -> ApplianceCard(a, ui.house, vm) }
     }
 }
 
 @Composable
-private fun ApplianceCard(a: Appliance, surplus: Double, vm: HomeViewModel, until: String?) {
-    val fits = surplus >= a.kw
+private fun ApplianceCard(a: Appliance, house: House, vm: HomeViewModel) {
     InfoCard(title = a.name, icon = a.kind.icon()) {
         Text("≈ ${a.kw.kw()}, ${SolarAssistant.hours(a.runHours).removePrefix("≈ ")}", style = MaterialTheme.typography.bodyMedium)
         if (a.state != RunState.Off) {
             Text(stateText(a), style = MaterialTheme.typography.bodyLarge)
             OutlinedButton({ vm.stop(a) }) { Text(if (a.state == RunState.Scheduled) "Anulează programarea" else "Oprește") }
         } else {
-            FitDetails(a, surplus, fits, vm, until)
+            FitDetails(a, house, vm)
         }
     }
 }
 
 @Composable
-private fun FitDetails(a: Appliance, surplus: Double, fits: Boolean, vm: HomeViewModel, until: String?) {
+private fun FitDetails(a: Appliance, house: House, vm: HomeViewModel) {
+    val fits = EnergyMath.surplusKw(house) >= a.kw
+    val until = house.surplusUntil
+    val outage = SolarAssistant.needsGridInOutage(a, house)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(
@@ -350,17 +356,18 @@ private fun FitDetails(a: Appliance, surplus: Double, fits: Boolean, vm: HomeVie
                 contentDescription = null,
                 tint = statusColors(if (fits) Balance.Surplus else Balance.Even).content,
             )
-            Text(SolarAssistant.fit(a, surplus, vm.firstFit()), style = MaterialTheme.typography.bodyLarge)
+            Text(SolarAssistant.fit(a, house, vm.firstFit()), style = MaterialTheme.typography.bodyLarge)
         }
         if (!a.smart) {
             Tag("Aparat manual", MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
+            if (!outage) Text(
                 if (until != null) "Aplicația nu îl poate porni. Pornește-l tu – avem surplus până la ≈ $until." else "Aplicația nu îl poate porni. Îți putem aminti la surplus.",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
+                outage -> Unit // no button: the battery is kept for the house
                 !a.smart -> FilledTonalButton({ vm.start(a) }) { Text("Amintește-mi") }
                 fits -> Button({ vm.start(a) }) { Text("Pornește acum") }
                 else -> {

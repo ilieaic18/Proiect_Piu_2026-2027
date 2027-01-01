@@ -15,6 +15,7 @@ data class PdfChart(val labels: List<String>, val first: Pair<String, List<Doubl
 /**
  * Writes a report (A4 PDF or CSV) and opens the Android share sheet (download, e-mail, Drive …).
  * In the PDF, a tab in a line starts a new table column, and long lines continue on the next line.
+ * Every PDF has the same parts: title, lines with a table, and a chart of the same data (Etapa 8, problema 4.5).
  * With [emailTo], e-mail apps get the recipient and the body (26_common_intents: ACTION_SEND).
  */
 object ReportExport {
@@ -30,7 +31,7 @@ object ReportExport {
         fileName: String,
         title: String,
         lines: List<String>,
-        chart: PdfChart? = null,
+        chart: PdfChart,
         emailTo: String? = null,
         body: String? = null,
     ) {
@@ -52,10 +53,8 @@ object ReportExport {
             line.split('\t').forEachIndexed { i, cell -> page.canvas.drawText(cell, MARGIN + i * COLUMN, y, text) }
             y += LINE
         }
-        if (chart != null) {
-            space(CHART + 50)
-            drawChart(page.canvas, chart, y + 10, text)
-        }
+        space(CHART + 50)
+        drawChart(page.canvas, chart, y + 10, text)
         doc.finishPage(page)
         val file = reportFile(context, fileName)
         file.outputStream().use(doc::writeTo)
